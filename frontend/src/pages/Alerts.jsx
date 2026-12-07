@@ -4,12 +4,24 @@ import StatusPill from "../components/common/StatusPill";
 import EmptyState from "../components/common/EmptyState";
 import { useLabData } from "../hooks/useLabData";
 import { formatAge, formatTime } from "../utils/status";
+import { acknowledgeAlert } from "../services/labService";
 
 const FILTERS = ["all", "critical", "warning"];
 
 function Alerts() {
-  const { alerts, now, isDemo } = useLabData();
+  const { alerts, now, isDemo, refresh } = useLabData();
   const [severity, setSeverity] = useState("all");
+  const [ackError, setAckError] = useState(null);
+
+  const acknowledge = async (id) => {
+    setAckError(null);
+    try {
+      await acknowledgeAlert(id);
+      refresh();
+    } catch (err) {
+      setAckError(err.message);
+    }
+  };
   const rows = alerts.filter((a) => severity === "all" || a.severity === severity);
 
   return (
@@ -24,6 +36,7 @@ function Alerts() {
           ))}
         </div>
       </div>
+      {ackError && <p className="note note-error" role="alert">{ackError}</p>}
       <section className="panel">
         {rows.length === 0 ? (
           <EmptyState icon="bell" title="No alerts" />
@@ -42,7 +55,8 @@ function Alerts() {
                 <button
                   className="btn btn-small"
                   disabled={isDemo || a.acknowledged}
-                  title={isDemo ? "Acknowledging needs the backend and admin sign-in (phase 3)" : undefined}
+                  onClick={() => acknowledge(a.id)}
+                  title={isDemo ? "Acknowledging needs the backend (set VITE_DATA_MODE=live)" : undefined}
                 >
                   {a.acknowledged ? "Acknowledged" : "Acknowledge"}
                 </button>

@@ -39,3 +39,8 @@ export async function fetchLabSnapshot({ signal } = {}) {
   ]);
   return { computers, alerts, environment, energy };
 }
+
+export async function acknowledgeAlert(alertId) {
+  if (IS_DEMO) throw new Error("Acknowledging needs the backend.");
+  return apiRequest(`/alerts/${alertId}/acknowledge`, { method: "POST" });
+}
