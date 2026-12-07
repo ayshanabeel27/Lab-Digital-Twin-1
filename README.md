@@ -7,7 +7,7 @@ An AI-powered Digital Twin system for smart computer laboratories that monitors 
 | --- | --- | --- |
 | `frontend/` | React + Vite dashboard and 3D digital twin | [frontend/README.md](frontend/README.md) |
 | `backend/` | Flask REST API, PostgreSQL schema and migrations, background jobs | [backend/README.md](backend/README.md) |
-| `pc_telemetry/` | Windows monitoring agent (being rebuilt in phase 4) | [pc_telemetry/README.md](pc_telemetry/README.md) |
+| `pc_telemetry/` | Windows monitoring agent (service, offline buffer, session/idle state) | [pc_telemetry/README.md](pc_telemetry/README.md) |
 | `ai-engine/` | Earlier AI prototype (replaced in phase 7) | |
 | `simulation/` | Earlier simulation scripts (reworked in phase 8) | |
 | `docs/` | API and database documentation | [docs/api.md](docs/api.md), [docs/database.md](docs/database.md) |
