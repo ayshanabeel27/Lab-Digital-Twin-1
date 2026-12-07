@@ -1,0 +1,4 @@
+# Raspberry Pi collectors (Raspberry Pi OS Bookworm, Python 3.11)
+pyserial==3.5
+# Only for dht.backend = "adafruit" (the default "iio" backend needs nothing extra):
+# adafruit-circuitpython-dht==4.0.12
