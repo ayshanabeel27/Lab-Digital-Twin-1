@@ -1,0 +1,41 @@
+/*
+ * Data access used by the pages. In "live" mode these call the Flask API
+ * (endpoints from the project spec, section 17); in "demo" mode they return
+ * the clearly labelled demonstration data.
+ */
+import { IS_DEMO, apiRequest } from "./api";
+import { demoAlerts, demoComputers } from "./demoData";
+
+export async function fetchComputers({ signal } = {}) {
+  if (IS_DEMO) return demoComputers();
+  const data = await apiRequest("/computers", { signal });
+  return data?.computers ?? data ?? [];
+}
+
+export async function fetchAlerts({ signal } = {}) {
+  if (IS_DEMO) return demoAlerts();
+  const data = await apiRequest("/alerts", { signal });
+  return data?.alerts ?? data ?? [];
+}
+
+/** Latest DHT22 reading, or null when no sensor data exists. */
+export async function fetchEnvironment({ signal } = {}) {
+  if (IS_DEMO) return null; // no sensor is connected; nothing is invented
+  return apiRequest("/environment", { signal });
+}
+
+/** Latest meter readings, or null when no meter data exists. */
+export async function fetchEnergy({ signal } = {}) {
+  if (IS_DEMO) return null;
+  return apiRequest("/energy", { signal });
+}
+
+export async function fetchLabSnapshot({ signal } = {}) {
+  const [computers, alerts, environment, energy] = await Promise.all([
+    fetchComputers({ signal }),
+    fetchAlerts({ signal }),
+    fetchEnvironment({ signal }).catch(() => null),
+    fetchEnergy({ signal }).catch(() => null),
+  ]);
+  return { computers, alerts, environment, energy };
+}
