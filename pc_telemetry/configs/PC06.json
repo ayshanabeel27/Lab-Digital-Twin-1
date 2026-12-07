@@ -1,0 +1,7 @@
+{
+  "_comment": "Agent config for PC06. Copy to C:\\ProgramData\\LabTwinAgent\\config.json on that PC (install.ps1 does this). Replace server_url with the Raspberry Pi's address and api_key with the key from 'flask create-agent-key PC06'. Never commit a real key.",
+  "computer_id": "PC06",
+  "room_id": "LAB01",
+  "server_url": "http://192.168.1.50",
+  "api_key": "PASTE_KEY_FROM_flask_create-agent-key"
+}
