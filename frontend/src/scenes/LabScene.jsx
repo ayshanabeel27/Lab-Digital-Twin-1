@@ -1,41 +1,67 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, useGLTF, Bounds, Html } from "@react-three/drei";
 import * as THREE from "three";
+import {
+  PC_MESH_MAP,
+  SOUTH_WALL_EXTENSION_M,
+  deskNameFor,
+  isPcMeshName,
+  seatSideFor,
+} from "../config/labLayout";
+import { NOT_REGISTERED_COLOR, STATE_COLORS } from "../utils/status";
 
-/* ---------- Tweak these to match your model ---------- */
+const MODEL_URL = "/models/computer_lab.glb";
+
+/* ---------- Scene look ---------- */
 const COLORS = {
-  pc: "#2b3038",
-  desk: "#f2f2ee",
-  wall: "#2f8f8a",
-  chair: "#1f8a4c",
-  other: "#d8dde3",
+  desk: "#eef0ec",
+  wall: "#c9d3dc",
+  floor: "#d9cdb6",
+  chair: "#34495e",
+  other: "#c4ccd4",
 };
-const PC_SCALE = 1.8;       // makes each system larger (try 1.5 to 2.5)
-const SCREEN_SIZE = 1.1;    // screen width relative to the PC's width
-const SHOW_CHAIRS = true;
-const CHAIR_SCALE = 0.5;    // makes chairs smaller (try 0.4 to 0.7)
-const CHAIR_GAP = 0.45;     // distance of the chair from the PC front
-const SCREEN_AXIS = "z";    // "z", "-z", "x" or "-x"
-/* ----------------------------------------------------- */
+/*
+ * Every object in computer_lab.glb is a unit cube (vertices at ±0.5) whose
+ * node scale holds HALF its intended size (Blender's default cube is ±1).
+ * As exported, every object is therefore half size around its own centre:
+ * desks float 0.19 m above the floor, PCs float above their desks, and the
+ * walls and floor cover only half the room, so desks stick out past them.
+ * Doubling each node's scale restores the intended sizes (desk 0.60 × 0.75 ×
+ * 0.50 m, room 18.1 × 9.0 m, walls 2.6 m) without moving anything. The GLB
+ * file is not changed; re-exporting it from Blender with the right scale
+ * would let this be set to 1.
+ */
+const GLB_SCALE_FIX = 2;
+// Extra enlargement of the PC boxes around their base (1 = true size).
+const PC_SCALE = 1;
+const SCREEN_SIZE = 1.0; // screen width relative to the PC's width
+const CHAIR_OFFSET = 0.17; // metres from the desk edge to the chair centre (Row3-B and Row4-A chairs sit back to back in a 0.7 m gap)
+const SEAT_HEIGHT = 0.45;
+const WALL_OPACITY = 0.35;
+const HIGHLIGHT = new THREE.Color("#ff8a00");
+const BLACK = new THREE.Color("#000000");
+/* --------------------------------- */
 
-const HIGHLIGHT_COLOR = new THREE.Color("#ff9800");
-
-function findComputerRoot(object) {
+function findPcRoot(object) {
   let current = object;
   while (current) {
-    if (current.name && current.name.includes("_PC_")) return current;
+    if (isPcMeshName(current.name)) return current;
     current = current.parent;
   }
   return null;
 }
 
-function getLabel(name) {
-  const match = name.match(/PC_?0*(\d+)/i);
-  return match ? `PC${match[1].padStart(2, "0")}` : name;
+function classify(mesh) {
+  const n = mesh.name.toLowerCase();
+  if (findPcRoot(mesh)) return "pc";
+  if (n.includes("desk")) return "desk";
+  if (n.includes("wall")) return "wall";
+  if (n.includes("floor")) return "floor";
+  return "other";
 }
 
-/* Fake desktop image for the monitors */
+/* Simple desktop picture for the monitor faces */
 function makeScreenTexture() {
   const c = document.createElement("canvas");
   c.width = 256;
@@ -46,29 +72,22 @@ function makeScreenTexture() {
   grad.addColorStop(1, "#0b2a6f");
   g.fillStyle = grad;
   g.fillRect(0, 0, 256, 160);
-  g.fillStyle = "#e8eef9";
-  g.fillRect(40, 25, 120, 80);
-  g.fillStyle = "#2b6cf0";
-  g.fillRect(40, 25, 120, 12);
   g.fillStyle = "#0a1a40";
   g.fillRect(0, 144, 256, 16);
-  g.fillStyle = "#4da3ff";
-  g.fillRect(6, 147, 12, 10);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 
-/* Beige tiled floor */
 function makeFloorTexture(repeatX, repeatY) {
   const c = document.createElement("canvas");
-  c.width = c.height = 256;
+  c.width = c.height = 128;
   const g = c.getContext("2d");
-  g.fillStyle = "#e3d3b8";
-  g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = "#c9b896";
-  g.lineWidth = 3;
-  g.strokeRect(0, 0, 256, 256);
+  g.fillStyle = "#e3d6bd";
+  g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = "#cbbb9c";
+  g.lineWidth = 2;
+  g.strokeRect(0, 0, 128, 128);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(repeatX, repeatY);
@@ -76,45 +95,68 @@ function makeFloorTexture(repeatX, repeatY) {
   return t;
 }
 
-function classify(mesh, modelBox, modelSize) {
-  const root = findComputerRoot(mesh);
-  if (root) return "pc";
-
-  const n = (mesh.name + " " + (mesh.parent?.name || "")).toLowerCase();
-  if (n.includes("chair")) return "chair";
-  if (n.includes("desk") || n.includes("table")) return "desk";
-  if (n.includes("wall")) return "wall";
-
-  // Fall back to shape/size
-  const b = new THREE.Box3().setFromObject(mesh);
-  const s = b.getSize(new THREE.Vector3());
-  const tall = s.y > modelSize.y * 0.5;
-  const thin = Math.min(s.x, s.z) < Math.max(s.x, s.z) * 0.15;
-  if (tall && thin) return "wall";
-  if (s.y < modelSize.y * 0.35 && Math.max(s.x, s.z) > modelSize.x * 0.08)
-    return "desk";
-  return "other";
+/**
+ * Moves the south wall out so Row 4 side-B users have room for chairs, and
+ * stretches the side walls and floor to keep the room closed.
+ */
+function extendRoomSouth(root, ext) {
+  if (!ext) return;
+  root.traverse((o) => {
+    if (o.name === "Wall_South") o.position.z += ext;
+    if (o.name === "Wall_East" || o.name === "Wall_West" || o.name === "Lab_Floor") {
+      o.scale.z += ext; // unit-cube mesh: scale.z is the full length
+      o.position.z += ext / 2;
+    }
+  });
 }
 
-function LabModel({ selectedName, onComputerClick }) {
-  const { scene } = useGLTF("/models/computer_lab.glb");
-  const [labelPos, setLabelPos] = useState(null);
+/** Office chair placed on `side` ("north" = −z, "south" = +z) of a desk. */
+function Chair({ deskBox, side }) {
+  const c = deskBox.getCenter(new THREE.Vector3());
+  const z = side === "south" ? deskBox.max.z + CHAIR_OFFSET : deskBox.min.z - CHAIR_OFFSET;
+  // In local space the desk is at −z; rotate so that holds for both sides.
+  const rotY = side === "south" ? 0 : Math.PI;
+  return (
+    <group position={[c.x, 0, z]} rotation={[0, rotY, 0]}>
+      <mesh position={[0, SEAT_HEIGHT, 0]}>
+        <boxGeometry args={[0.34, 0.05, 0.32]} />
+        <meshStandardMaterial color={COLORS.chair} roughness={0.7} />
+      </mesh>
+      <mesh position={[0, SEAT_HEIGHT + 0.22, 0.15]}>
+        <boxGeometry args={[0.34, 0.38, 0.04]} />
+        <meshStandardMaterial color={COLORS.chair} roughness={0.7} />
+      </mesh>
+      <mesh position={[0, SEAT_HEIGHT / 2, 0]}>
+        <cylinderGeometry args={[0.025, 0.025, SEAT_HEIGHT]} />
+        <meshStandardMaterial color="#222" />
+      </mesh>
+      <mesh position={[0, 0.02, 0]}>
+        <cylinderGeometry args={[0.16, 0.16, 0.03, 16]} />
+        <meshStandardMaterial color="#222" />
+      </mesh>
+    </group>
+  );
+}
 
-  const { model, pcBoxes, floor } = useMemo(() => {
+function LabModel({ pcVisuals, selectedMesh, onSelect }) {
+  const { scene } = useGLTF(MODEL_URL);
+
+  const { model, pcs, floor } = useMemo(() => {
     const clone = scene.clone(true);
+    clone.traverse((o) => {
+      if (o.isMesh) o.scale.multiplyScalar(GLB_SCALE_FIX);
+    });
+    extendRoomSouth(clone, SOUTH_WALL_EXTENSION_M);
     clone.updateMatrixWorld(true);
 
-    const modelBox = new THREE.Box3().setFromObject(clone);
-    const modelSize = modelBox.getSize(new THREE.Vector3());
-
-    // 1. Collect each PC root once
     const roots = new Map();
+    const desks = new Map();
     clone.traverse((child) => {
-      const root = findComputerRoot(child);
-      if (root && !roots.has(root.name)) roots.set(root.name, root);
+      if (isPcMeshName(child.name)) roots.set(child.name, child);
+      if (/_Desk_/.test(child.name)) desks.set(child.name, child);
     });
 
-    // 2. Scale each PC up around its base centre, so it stays on its desk
+    // Scale each PC around its base centre so it stays on its desk.
     roots.forEach((root) => {
       const before = new THREE.Box3().setFromObject(root);
       const anchor = new THREE.Vector3(
@@ -125,201 +167,156 @@ function LabModel({ selectedName, onComputerClick }) {
       root.scale.multiplyScalar(PC_SCALE);
       root.updateMatrixWorld(true);
       const after = new THREE.Box3().setFromObject(root);
-      const newAnchor = new THREE.Vector3(
-        (after.min.x + after.max.x) / 2,
-        after.min.y,
-        (after.min.z + after.max.z) / 2
+      root.position.add(
+        anchor.sub(
+          new THREE.Vector3((after.min.x + after.max.x) / 2, after.min.y, (after.min.z + after.max.z) / 2)
+        )
       );
-      root.position.add(anchor.sub(newAnchor));
     });
     clone.updateMatrixWorld(true);
 
-    // 3. Colour everything
     clone.traverse((child) => {
       if (!child.isMesh) return;
-      const kind = classify(child, modelBox, modelSize);
+      const kind = classify(child);
+      const registered = kind === "pc" && PC_MESH_MAP[findPcRoot(child).name];
+      const faded = (kind === "pc" && !registered) || kind === "wall";
       child.material = new THREE.MeshStandardMaterial({
-        color: COLORS[kind],
-        roughness: kind === "pc" ? 0.4 : 0.8,
-        metalness: kind === "pc" ? 0.3 : 0,
-        side: THREE.DoubleSide,
+        color: kind === "pc" ? NOT_REGISTERED_COLOR : COLORS[kind],
+        roughness: kind === "pc" ? 0.45 : 0.85,
+        metalness: kind === "pc" ? 0.2 : 0,
+        // Walls are see-through so they enclose the room without hiding the
+        // computers from any camera angle.
+        transparent: faded,
+        opacity: kind === "wall" ? WALL_OPACITY : faded ? 0.45 : 1,
+        depthWrite: kind !== "wall",
       });
     });
 
-    // 4. Final boxes for screens and chairs
-    const boxes = Array.from(roots.entries()).map(([name, root]) => [
-      name,
-      new THREE.Box3().setFromObject(root),
-    ]);
+    const floorObj = clone.getObjectByName("Lab_Floor");
+    const floorBox = new THREE.Box3().setFromObject(floorObj ?? clone);
 
-    return {
-      model: clone,
-      pcBoxes: boxes,
-      floor: { box: modelBox, size: modelSize },
-    };
+    const pcList = Array.from(roots.entries()).map(([name, root]) => {
+      const desk = desks.get(deskNameFor(name));
+      return {
+        name,
+        pcId: PC_MESH_MAP[name] ?? null,
+        box: new THREE.Box3().setFromObject(root),
+        deskBox: desk ? new THREE.Box3().setFromObject(desk) : null,
+        side: seatSideFor(name),
+      };
+    });
+
+    return { model: clone, pcs: pcList, floor: floorBox };
   }, [scene]);
 
   const screenTexture = useMemo(() => makeScreenTexture(), []);
+  const floorSize = floor.getSize(new THREE.Vector3());
+  const floorCenter = floor.getCenter(new THREE.Vector3());
   const floorTexture = useMemo(
-    () => makeFloorTexture(floor.size.x / 2, floor.size.z / 2),
-    [floor]
+    () => makeFloorTexture(floorSize.x / 1.2, floorSize.z / 1.2),
+    [floorSize.x, floorSize.z]
   );
 
-  // Highlight selected PC
+  // Apply health colours and the selection highlight to the PC materials.
   useEffect(() => {
-    let selectedRoot = null;
     model.traverse((child) => {
       if (!child.isMesh) return;
-      const root = findComputerRoot(child);
-      const isSelected = root && root.name === selectedName;
-      if (isSelected) selectedRoot = root;
-      child.material.emissive.copy(
-        isSelected ? HIGHLIGHT_COLOR : new THREE.Color("#000000")
-      );
-      child.material.emissiveIntensity = isSelected ? 0.8 : 0;
+      const root = findPcRoot(child);
+      if (!root) return;
+      const visual = pcVisuals[root.name];
+      if (visual) child.material.color.set(visual.color);
+      const selected = root.name === selectedMesh;
+      child.material.emissive.copy(selected ? HIGHLIGHT : BLACK);
+      child.material.emissiveIntensity = selected ? 0.6 : 0;
     });
-
-    if (selectedRoot) {
-      const box = new THREE.Box3().setFromObject(selectedRoot);
-      const c = box.getCenter(new THREE.Vector3());
-      setLabelPos([c.x, box.max.y + 0.3, c.z]);
-    } else {
-      setLabelPos(null);
-    }
-  }, [selectedName, model]);
-
-  // Screen position/rotation for each PC
-  const screenPlacement = (box) => {
-    const c = box.getCenter(new THREE.Vector3());
-    const s = box.getSize(new THREE.Vector3());
-    const y = box.min.y + s.y * 0.65;
-    const w = Math.max(s.x, s.z) * SCREEN_SIZE;
-    const h = w * 0.6;
-    const e = 0.02;
-    switch (SCREEN_AXIS) {
-      case "-z": return { pos: [c.x, y, box.min.z - e], rot: [0, Math.PI, 0], w, h };
-      case "x":  return { pos: [box.max.x + e, y, c.z], rot: [0, Math.PI / 2, 0], w, h };
-      case "-x": return { pos: [box.min.x - e, y, c.z], rot: [0, -Math.PI / 2, 0], w, h };
-      default:   return { pos: [c.x, y, box.max.z + e], rot: [0, 0, 0], w, h };
-    }
-  };
+  }, [model, pcVisuals, selectedMesh]);
 
   return (
     <>
-      {/* Tiled floor */}
-      <mesh
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[
-          (floor.box.min.x + floor.box.max.x) / 2,
-          floor.box.min.y - 0.02,
-          (floor.box.min.z + floor.box.max.z) / 2,
-        ]}
-      >
-        <planeGeometry args={[floor.size.x * 1.3, floor.size.z * 1.3]} />
-        <meshStandardMaterial map={floorTexture} roughness={0.6} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[floorCenter.x, floor.max.y + 0.002, floorCenter.z]}>
+        <planeGeometry args={[floorSize.x, floorSize.z]} />
+        <meshStandardMaterial map={floorTexture} roughness={0.8} />
       </mesh>
 
       <primitive
         object={model}
         onClick={(event) => {
           event.stopPropagation();
-          const root = findComputerRoot(event.object);
-          if (root) onComputerClick(root.name);
+          const root = findPcRoot(event.object);
+          if (root) onSelect(root.name);
         }}
         onPointerOver={(event) => {
           event.stopPropagation();
-          if (findComputerRoot(event.object)) document.body.style.cursor = "pointer";
+          if (findPcRoot(event.object)) document.body.style.cursor = "pointer";
         }}
         onPointerOut={() => (document.body.style.cursor = "auto")}
       />
 
-      {/* Monitor screens + chairs */}
-      {pcBoxes.map(([name, box]) => {
-        const { pos, rot, w, h } = screenPlacement(box);
+      {pcs.map(({ name, pcId, box, deskBox, side }) => {
         const c = box.getCenter(new THREE.Vector3());
+        const s = box.getSize(new THREE.Vector3());
+        const w = s.x * SCREEN_SIZE;
+        const h = s.y * 0.62;
+        const z = side === "south" ? box.max.z + 0.003 : box.min.z - 0.003;
+        const visual = pcVisuals[name];
         return (
           <group key={name}>
-            <mesh position={pos} rotation={rot}>
-              <planeGeometry args={[w, h]} />
-              <meshBasicMaterial map={screenTexture} />
+            <mesh position={[c.x, box.min.y + s.y * 0.55, z]} rotation={[0, side === "south" ? 0 : Math.PI, 0]}>
+              <planeGeometry args={[w * 0.9, h]} />
+              <meshBasicMaterial
+                map={pcId && visual?.screenOn ? screenTexture : null}
+                color={pcId && visual?.screenOn ? "#ffffff" : "#11161d"}
+              />
             </mesh>
-
-            {SHOW_CHAIRS && (
-              <group
-                scale={CHAIR_SCALE}
-                position={[c.x, box.min.y + 0.4 * CHAIR_SCALE, box.max.z + CHAIR_GAP]}
-              >
-                <mesh>
-                  <boxGeometry args={[0.6, 0.1, 0.6]} />
-                  <meshStandardMaterial color={COLORS.chair} />
-                </mesh>
-                <mesh position={[0, 0.35, 0.3]}>
-                  <boxGeometry args={[0.6, 0.6, 0.08]} />
-                  <meshStandardMaterial color={COLORS.chair} />
-                </mesh>
-                <mesh position={[0, -0.2, 0]}>
-                  <cylinderGeometry args={[0.04, 0.04, 0.4]} />
-                  <meshStandardMaterial color="#222" />
-                </mesh>
-              </group>
+            {deskBox && <Chair deskBox={deskBox} side={side} />}
+            {pcId && (
+              <Html position={[c.x, box.max.y + 0.18, c.z]} center distanceFactor={9} zIndexRange={[10, 0]}>
+                <div className={`pc-tag ${name === selectedMesh ? "is-selected" : ""}`}>
+                  <span className="pc-tag-dot" style={{ background: visual?.color }} />
+                  {pcId}
+                  {visual?.indicator && (
+                    <span
+                      className="pc-tag-state"
+                      style={{ background: STATE_COLORS[visual.indicator] }}
+                      title={visual.indicator}
+                    />
+                  )}
+                </div>
+              </Html>
             )}
           </group>
         );
       })}
-
-      {labelPos && selectedName && (
-        <Html position={labelPos} center distanceFactor={12}>
-          <div
-            style={{
-              background: "#1e293b",
-              color: "#fff",
-              padding: "4px 10px",
-              borderRadius: "6px",
-              fontSize: "14px",
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-              pointerEvents: "none",
-            }}
-          >
-            {getLabel(selectedName)}
-          </div>
-        </Html>
-      )}
     </>
   );
 }
 
-function LabScene({ onComputerClick, selectedComputer, onClear }) {
-  const [internalSelected, setInternalSelected] = useState(null);
-  const selectedName =
-    selectedComputer !== undefined ? selectedComputer : internalSelected;
-
-  const handleClick = (name) => {
-    setInternalSelected(name);
-    onComputerClick?.(name);
-  };
-
+/**
+ * pcVisuals: { [meshName]: { color, indicator, screenOn } } for registered PCs.
+ * selectedMesh: mesh name of the selected PC, or null.
+ * onSelect(meshName | null)
+ */
+function LabScene({ pcVisuals, selectedMesh, onSelect }) {
   return (
     <Canvas
-      camera={{ position: [12, 12, 12], fov: 50, near: 0.1, far: 1000 }}
-      style={{ background: "#dfe6ee" }}
-      onPointerMissed={() => {
-        setInternalSelected(null);
-        onClear?.();
-      }}
+      camera={{ position: [9, 11, 9], fov: 45, near: 0.1, far: 200 }}
+      style={{ background: "#e7ecf1" }}
+      onPointerMissed={() => onSelect(null)}
     >
-      <ambientLight intensity={0.7} />
-      <hemisphereLight args={["#ffffff", "#b9a98a", 0.9]} />
-      <directionalLight position={[10, 15, 10]} intensity={1.4} />
-      <directionalLight position={[-10, 10, -10]} intensity={0.7} />
+      <ambientLight intensity={0.65} />
+      <hemisphereLight args={["#ffffff", "#b9a98a", 0.8]} />
+      <directionalLight position={[10, 15, 10]} intensity={1.3} />
+      <directionalLight position={[-10, 10, -10]} intensity={0.6} />
 
-      <Bounds fit clip observe margin={1.2}>
-        <LabModel selectedName={selectedName} onComputerClick={handleClick} />
+      <Bounds fit clip observe margin={0.95}>
+        <LabModel pcVisuals={pcVisuals} selectedMesh={selectedMesh} onSelect={onSelect} />
       </Bounds>
 
-      <OrbitControls makeDefault enableDamping />
+      <OrbitControls makeDefault enableDamping maxPolarAngle={Math.PI / 2.05} />
     </Canvas>
   );
 }
+
+useGLTF.preload(MODEL_URL);
 
 export default LabScene;
