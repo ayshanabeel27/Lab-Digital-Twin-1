@@ -248,3 +248,15 @@ button { font: inherit; }
   .page { padding: 16px; }
   .demo-banner { padding: 8px 16px; }
 }
+
+/* Login */
+.login-page { min-height: 100vh; display: grid; place-items: center; padding: 16px; background: var(--bg); }
+.login-card { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 14px; padding: 24px; }
+.login-brand { border: 0; padding: 0 0 4px; }
+.login-title { font-weight: 650; font-size: 16px; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 500; }
+.field input { font: inherit; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+.field input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; padding: 8px 12px; }
+.btn-primary:hover:not(:disabled) { background: #1a5fd0; }
+.note-error { background: var(--bad-bg); color: #8f2417; margin: 0; }

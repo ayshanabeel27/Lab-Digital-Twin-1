@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { useAuth } from "../hooks/useAuth";
 import { usePolling, useNow } from "../hooks/usePolling";
 import { fetchLabSnapshot } from "../services/labService";
 import { IS_DEMO } from "../services/api";
@@ -14,6 +15,12 @@ export function LabDataProvider({ children }) {
     POLL_INTERVAL_MS
   );
   const now = useNow(5000);
+  const { logout } = useAuth();
+
+  // Session expired or revoked: return to the sign-in page.
+  useEffect(() => {
+    if (error?.status === 401) logout();
+  }, [error, logout]);
 
   const value = useMemo(
     () => ({

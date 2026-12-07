@@ -2,10 +2,12 @@ import { useLabData } from "../hooks/useLabData";
 import { formatAge, isStale } from "../utils/status";
 import { POLL_INTERVAL_MS } from "../context/labDataStore";
 import Icon from "./common/Icon";
+import { useAuth } from "../hooks/useAuth";
 
 /** Top bar: data freshness, data mode and the administrator area. */
 function Navbar({ onMenu }) {
   const { lastSuccess, error, refresh, now, isDemo, loading } = useLabData();
+  const { user, logout } = useAuth();
   const stale = !loading && isStale(lastSuccess, now, (POLL_INTERVAL_MS / 1000) * 3);
 
   let freshness = "Loading…";
@@ -42,12 +44,15 @@ function Navbar({ onMenu }) {
         </button>
       </div>
 
-      <div className="topbar-user" title="Administrator sign-in arrives with the backend (phase 3)">
-        <span className="avatar" aria-hidden="true">A</span>
+      <div className="topbar-user">
+        <span className="avatar" aria-hidden="true">{(user?.username ?? "A")[0].toUpperCase()}</span>
         <div>
-          <p className="user-name">Administrator</p>
-          <p className="user-sub">Sign-in not configured</p>
+          <p className="user-name">{user?.username ?? "Administrator"}</p>
+          <p className="user-sub">{user ? "Administrator" : "Demo mode, no sign-in"}</p>
         </div>
+        {user && (
+          <button className="btn btn-ghost" onClick={logout}>Sign out</button>
+        )}
       </div>
     </header>
   );
