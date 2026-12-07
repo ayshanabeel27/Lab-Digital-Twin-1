@@ -31,9 +31,9 @@ agree. The top bar shows when data was last updated and warns when it is stale.
 
 `public/models/computer_lab.glb` holds 75 PC objects. The 11 registered
 computers are mapped explicitly in `src/config/labLayout.js`:
-Row 4 side A (`Row4_PC_A_01`–`06`) → PC01–PC06 and side B
-(`Row4_PC_B_01`–`05`) → PC07–PC11. All other PC objects are drawn as
-"not registered". Change the mapping only in that file.
+Row 4 side B, the 5-PC row by the south wall (`Row4_PC_B_01`–`05`) → PC01–PC05,
+then side A (`Row4_PC_A_01`–`06`) → PC06–PC11, each numbered from the west end.
+All other PC objects are drawn as "not registered". Change the mapping only in that file.
 
 Scene corrections applied in code (the GLB file is unchanged):
 

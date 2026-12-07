@@ -4,28 +4,29 @@
  *
  * Source of the mapping: Mariam, 7 Dec 2026 — "the first two small rows
  * combined will have 11 systems". In the GLB those are the two sides of Row 4:
- *   Row4_PC_A_01 … Row4_PC_A_06  (6 PCs, nearer the middle of the room)
  *   Row4_PC_B_01 … Row4_PC_B_05  (5 PCs, nearer the south wall)
+ *   Row4_PC_A_01 … Row4_PC_A_06  (6 PCs, nearer the middle of the room)
  *
- * The numbering ORDER inside those rows (which desk is PC01) is an assumption:
- * side A left-to-right first, then side B. Change it here only — every other
- * part of the app reads this table.
+ * Numbering order, confirmed by Mariam on 7 Dec 2026: PC01 is the first
+ * system of the first row. The 5-PC row comes first, numbered from its left
+ * (west) end as seen from the south wall, then the 6-PC row from its left
+ * end. Change it here only; every other part of the app reads this table.
  *
  * Every other PC object in the model (64 of them) is not registered and is
  * drawn as "not registered" in the 3D scene.
  */
 export const PC_MESH_MAP = {
-  Row4_PC_A_01: "PC01",
-  Row4_PC_A_02: "PC02",
-  Row4_PC_A_03: "PC03",
-  Row4_PC_A_04: "PC04",
-  Row4_PC_A_05: "PC05",
-  Row4_PC_A_06: "PC06",
-  Row4_PC_B_01: "PC07",
-  Row4_PC_B_02: "PC08",
-  Row4_PC_B_03: "PC09",
-  Row4_PC_B_04: "PC10",
-  Row4_PC_B_05: "PC11",
+  Row4_PC_B_01: "PC01",
+  Row4_PC_B_02: "PC02",
+  Row4_PC_B_03: "PC03",
+  Row4_PC_B_04: "PC04",
+  Row4_PC_B_05: "PC05",
+  Row4_PC_A_01: "PC06",
+  Row4_PC_A_02: "PC07",
+  Row4_PC_A_03: "PC08",
+  Row4_PC_A_04: "PC09",
+  Row4_PC_A_05: "PC10",
+  Row4_PC_A_06: "PC11",
 };
 
 export const MESH_BY_PC = Object.fromEntries(
