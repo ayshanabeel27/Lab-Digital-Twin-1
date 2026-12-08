@@ -6,6 +6,9 @@ CRC sent low byte first, as in standard Modbus RTU.
 import struct
 
 
+GENERAL_ADDRESS = 0xF8  # PZEM "general address": any single meter answers it
+
+
 class ModbusError(Exception):
     """A reply that is missing, corrupted or an exception response."""
 
@@ -37,7 +40,7 @@ def check_frame(frame: bytes, address: int, function: int) -> bytes:
         raise ModbusError(f"short reply ({len(frame)} bytes)")
     if crc16(frame[:-2]) != struct.unpack("<H", frame[-2:])[0]:
         raise ModbusError("CRC mismatch")
-    if frame[0] != address:
+    if address != GENERAL_ADDRESS and frame[0] != address:
         raise ModbusError(f"reply from address {frame[0]}, expected {address}")
     if frame[1] == function | 0x80:
         raise ModbusError(f"device returned exception code {frame[2]}")

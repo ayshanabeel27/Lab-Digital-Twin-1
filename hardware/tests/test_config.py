@@ -11,7 +11,6 @@ EXAMPLE = Path(__file__).parents[1] / "config.example.json"
 def write(tmp_path, **changes):
     raw = json.loads(EXAMPLE.read_text())
     raw["api_key"] = "ldt_x"
-    raw["meters"][1]["port"] = "/dev/ttyUSB1"
     for k, v in changes.items():
         raw[k] = v
     p = tmp_path / "c.json"
@@ -21,8 +20,8 @@ def write(tmp_path, **changes):
 
 def test_example_is_valid_once_key_set(tmp_path):
     cfg = load_config(write(tmp_path, data_dir=str(tmp_path)))
-    assert cfg.dht.backend == "iio" and cfg.dht.gpio_pin is None
-    assert [m.meter_id for m in cfg.meters] == ["METER01", "METER02"]
+    assert cfg.dht.backend == "iio" and cfg.dht.gpio_pin == 4
+    assert [(m.meter_id, m.port) for m in cfg.meters] == [("METER01", "/dev/serial0")]
     assert cfg.api_base == "http://127.0.0.1:5000/api"
 
 
@@ -38,6 +37,9 @@ def test_shared_bus_needs_distinct_addresses(tmp_path):
         load_config(write(tmp_path, meters=meters))
     meters[1]["address"] = 2
     assert len(load_config(write(tmp_path, meters=meters)).meters) == 2
+    meters[1]["address"] = 248
+    with pytest.raises(ConfigError, match="only works with one meter"):
+        load_config(write(tmp_path, meters=meters))
 
 
 @pytest.mark.parametrize("changes, msg", [

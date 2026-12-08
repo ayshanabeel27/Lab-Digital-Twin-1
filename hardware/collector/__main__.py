@@ -2,6 +2,8 @@
 
     python -m collector run   [--config PATH]   run (systemd starts this)
     python -m collector check [--config PATH]   read every sensor once and print it (sends nothing)
+    python -m collector probe [--port /dev/serial0]
+        look for a PZEM-004T at address 1 and 0xF8 and print its raw registers
     python -m collector set-address --port /dev/ttyUSB0 --address 2
         give a PZEM-004T its own Modbus address (only that meter connected)
 """
@@ -58,6 +60,31 @@ def cmd_check(args):
     sys.exit(1 if failed else 0)
 
 
+def cmd_probe(args):
+    """Find a PZEM on a port: tries address 1 and the general address 0xF8."""
+    from .modbus import GENERAL_ADDRESS
+    from .pzem import PzemMeter, decode
+
+    found = False
+    for addr in dict.fromkeys([args.address, 1, GENERAL_ADDRESS]):
+        meter = PzemMeter("probe", args.port, addr, retries=1)
+        try:
+            regs = meter.read_registers()
+        except Exception as e:  # report every failure; this is a diagnostic
+            print(f"address {addr:#04x}: no valid reply ({e})")
+            continue
+        finally:
+            meter.close()
+        found = True
+        print(f"address {addr:#04x}: OK  registers={regs}")
+        print(f"  decoded: {json.dumps(decode(regs))}")
+        break
+    if not found:
+        print("No meter answered. Check: TX/RX crossed (PZEM TX -> Pi pin 10, PZEM RX -> Pi pin 8), "
+              "VCC and GND connected, UART enabled with the serial console off, and the meter's AC side powered.")
+    sys.exit(0 if found else 1)
+
+
 def cmd_set_address(args):
     from .pzem import PzemMeter
 
@@ -74,6 +101,10 @@ def main(argv=None):
         sp = sub.add_parser(name)
         sp.add_argument("--config")
         sp.set_defaults(func=fn)
+    pr = sub.add_parser("probe", help="look for a PZEM-004T on a serial port and print its raw registers")
+    pr.add_argument("--port", default="/dev/serial0")
+    pr.add_argument("--address", type=int, default=1)
+    pr.set_defaults(func=cmd_probe)
     sa = sub.add_parser("set-address", help="set a PZEM-004T's Modbus address (connect only that meter)")
     sa.add_argument("--port", required=True)
     sa.add_argument("--address", type=int, required=True)

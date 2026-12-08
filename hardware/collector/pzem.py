@@ -5,7 +5,10 @@ Input registers 0x0000-0x0009 (Peacefair PZEM-004T V3.0 user manual):
   5-6 energy 1 Wh | 7 frequency 0.1 Hz | 8 power factor 0.01 | 9 alarm
 
 The older PZEM-004T v1/v2 use a different, non-Modbus protocol and will not
-answer here. A meter that does not answer gives a reading with every value
+answer here. The lab's board is marked PZEM-004T-100A (V4.0). Peacefair
+sells it as the successor of V3.0, but its register map has not been checked
+against a V4.0 manual yet: run `python -m collector probe` once and compare
+the decoded voltage and frequency with the mains (about 230 V, 50 Hz). A meter that does not answer gives a reading with every value
 null and data_quality_status "no_response"; nothing is estimated.
 """
 import logging

@@ -26,7 +26,7 @@ class DhtConfig:
 @dataclass
 class MeterConfig:
     meter_id: str
-    port: str  # e.g. /dev/ttyUSB0 or /dev/serial0
+    port: str  # /dev/serial0 (Pi UART, GPIO14/15) or a USB adapter such as /dev/ttyUSB0
     address: int = 1  # Modbus address; each meter on a shared bus needs its own
     interval_s: float = 10.0
     enabled: bool = True
@@ -96,10 +96,12 @@ def load_config(path=None) -> CollectorConfig:
     for m in meters:
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", m.meter_id):
             raise ConfigError(f"bad meter_id {m.meter_id!r}")
-        if not 1 <= m.address <= 247:
-            raise ConfigError(f"{m.meter_id}: address must be 1-247")
+        if not 1 <= m.address <= 248:
+            raise ConfigError(f"{m.meter_id}: address must be 1-247, or 248 (0xF8, any single meter)")
         if m.interval_s < 1:
             raise ConfigError(f"{m.meter_id}: interval_s must be at least 1")
+        if m.address == 248 and sum(1 for o in meters if o.enabled and o.port == m.port) > 1:
+            raise ConfigError(f"{m.meter_id}: address 248 only works with one meter on {m.port}")
         key = (m.port, m.address)
         if m.enabled and key in seen:
             raise ConfigError(f"two meters share port {m.port} and address {m.address}; give each its own address")

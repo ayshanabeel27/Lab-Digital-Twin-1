@@ -69,3 +69,19 @@ def test_exception_reply():
 
     with pytest.raises(ModbusError, match="exception"):
         parse_input_registers(with_crc(bytes([1, 0x84, 2])), 1, 10)
+
+
+def test_general_address_accepts_reply_from_meter_address():
+    from collector.modbus import GENERAL_ADDRESS
+
+    dev = FakePzem(address=1)
+
+    class ReplyAs1(FakeSerial):
+        def write(self, data):
+            super().write(data)
+            if self.out:  # meter answers with its own address 1
+                from collector.modbus import with_crc
+                self.out = with_crc(bytes([1]) + self.out[1:-2])
+
+    m = PzemMeter("x", "/dev/fake", GENERAL_ADDRESS, opener=lambda p: ReplyAs1(dev))
+    assert m.read()["data_quality_status"] == "ok"
