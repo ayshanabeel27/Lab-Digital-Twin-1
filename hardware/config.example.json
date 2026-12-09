@@ -1,0 +1,21 @@
+{
+  "_comment": "Copy to /etc/labtwin-collector/config.json (install.sh does this). Put the key from 'flask --app wsgi create-sensor-key' in api_key. Wiring as in README: DHT22 data on GPIO4 (pin 7), the PZEM-004T on the Pi UART /dev/serial0 (pins 8/10). Never commit the real file.",
+  "server_url": "http://127.0.0.1:5000",
+  "api_key": "PASTE_KEY_FROM_flask_create-sensor-key",
+  "require_time_sync": true,
+  "dht": {
+    "enabled": true,
+    "sensor_id": "DHT22_01",
+    "backend": "iio",
+    "gpio_pin": 4,
+    "interval_s": 30
+  },
+  "meters": [
+    {
+      "meter_id": "METER01",
+      "port": "/dev/serial0",
+      "address": 1,
+      "interval_s": 10
+    }
+  ]
+}

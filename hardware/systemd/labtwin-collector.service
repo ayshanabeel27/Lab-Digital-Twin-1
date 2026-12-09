@@ -1,0 +1,24 @@
+[Unit]
+Description=Lab Digital Twin sensor collector (DHT22, PZEM-004T)
+# Readings need a correct clock; the collector also checks timedatectl itself.
+Wants=network-online.target time-sync.target
+After=network-online.target time-sync.target
+
+[Service]
+Type=simple
+User=labtwin
+Group=labtwin
+# dialout: serial ports for the PZEM meters; gpio: only needed for the adafruit DHT backend
+SupplementaryGroups=dialout gpio
+WorkingDirectory=/opt/labtwin-collector
+ExecStart=/opt/labtwin-collector/venv/bin/python -m collector run --config /etc/labtwin-collector/config.json
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/labtwin-collector
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
