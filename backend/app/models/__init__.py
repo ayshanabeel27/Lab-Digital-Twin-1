@@ -98,7 +98,6 @@ class TelemetrySample(db.Model):
     net_recv_rate: Mapped[float | None] = mapped_column(Float)  # MB/s
     process_count: Mapped[int | None] = mapped_column(Integer)
     cpu_temperature: Mapped[float | None] = mapped_column(Float)  # °C, null when unavailable
-    fan_rpm: Mapped[float | None] = mapped_column(Float)
     uptime_s: Mapped[float | None] = mapped_column(Float)
     aggregated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
@@ -133,8 +132,6 @@ class Telemetry(db.Model):
     process_count: Mapped[float | None] = mapped_column(Float)
     cpu_temperature: Mapped[float | None] = mapped_column(Float)
     cpu_temperature_max: Mapped[float | None] = mapped_column(Float)
-    fan_rpm: Mapped[float | None] = mapped_column(Float)
-    fan_rpm_min: Mapped[float | None] = mapped_column(Float)
     data_quality_status: Mapped[str | None] = mapped_column(String(255))
 
     __table_args__ = (

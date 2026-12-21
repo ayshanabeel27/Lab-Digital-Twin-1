@@ -101,4 +101,4 @@ def _agg(r):
         "timestamp", "window_seconds", "sample_count", "cpu_pct", "cpu_pct_max", "cpu_per_core",
         "ram_pct", "ram_pct_max", "ram_used_gb", "ram_available_gb", "disk_pct", "disk_read_rate",
         "disk_write_rate", "disk_io_rate_max", "net_sent_rate", "net_recv_rate", "process_count",
-        "cpu_temperature", "cpu_temperature_max", "fan_rpm", "fan_rpm_min", "data_quality_status")}
+        "cpu_temperature", "cpu_temperature_max", "data_quality_status")}

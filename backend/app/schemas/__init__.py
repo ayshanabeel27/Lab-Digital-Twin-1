@@ -33,7 +33,6 @@ class TelemetryIn(_Base):
     net_recv_rate: Optional[float] = Field(default=None, ge=0)
     process_count: Optional[int] = Field(default=None, ge=0)
     cpu_temperature: Optional[float] = Field(default=None, ge=-20, le=150)
-    fan_rpm: Optional[float] = Field(default=None, ge=0, le=30000)
     uptime_s: Optional[float] = Field(default=None, ge=0)
 
     _ts = field_validator("timestamp")(_aware)

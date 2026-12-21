@@ -84,7 +84,7 @@ send `null` when a value is unavailable, never a guess): `cpu_pct`,
 `cpu_per_core` [%], `ram_pct`, `ram_used_gb`, `ram_available_gb`, `disk_pct`,
 `disk_read_rate`, `disk_write_rate`, `net_sent_rate`, `net_recv_rate` (all
 MB/s, computed from counter deltas), `process_count`, `cpu_temperature` (°C),
-`fan_rpm`, `uptime_s`.
+`uptime_s`.
 
 ### Occupancy (admin)
 | GET | `/occupancy?computer_id=&limit=` | Session/usage change history |

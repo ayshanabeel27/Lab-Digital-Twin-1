@@ -44,7 +44,7 @@ class AgentConfig:
     max_batch: int = 200
     max_buffered_samples: int = 60000  # about 3.5 days at one sample per 5 s
     ca_bundle: str | None = None  # custom CA file when the Pi uses a self-signed certificate
-    read_hardware_sensors: bool = True  # CPU temperature / fan via LibreHardwareMonitor, if installed
+    read_hardware_sensors: bool = True  # CPU temperature via LibreHardwareMonitor, if installed
 
     @property
     def api_base(self) -> str:

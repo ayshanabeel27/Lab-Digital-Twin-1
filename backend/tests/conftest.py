@@ -67,6 +67,6 @@ def sample(pc="PC01", seconds_ago=0, base=None, **kw):
     s = {"computer_id": pc, "timestamp": ts(seconds_ago, base), "cpu_pct": 20.0, "ram_pct": 40.0,
          "disk_pct": 50.0, "cpu_per_core": [10.0, 30.0], "process_count": 150,
          "disk_read_rate": 0.5, "disk_write_rate": 0.2, "net_sent_rate": 0.1, "net_recv_rate": 0.3,
-         "cpu_temperature": None, "fan_rpm": None}
+         "cpu_temperature": None}
     s.update(kw)
     return s
