@@ -43,7 +43,7 @@ def cmd_check(args):
     sample = collector.collect()
     print("Sample:", json.dumps(sample, indent=2))
     if sample["cpu_temperature"] is None:
-        print("Note: CPU temperature / fan unavailable (LibreHardwareMonitor not running?). Sent as null.")
+        print("Note: CPU temperature unavailable (LibreHardwareMonitor not running?). Sent as null.")
     state = SessionMonitor(cfg.idle_dir, in_service=False).read()
     print("Session:", json.dumps(state))
     if args.offline:

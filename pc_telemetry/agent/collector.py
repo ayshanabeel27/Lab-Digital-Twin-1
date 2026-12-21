@@ -75,7 +75,7 @@ class Collector:
             log.warning("Cannot read disk usage for %s", self.config.disk_path)
             disk_pct = None
         boot = self.ps.boot_time()
-        temp, fan = self.sensors.read()
+        temp = self.sensors.read()
 
         return {
             "computer_id": self.config.computer_id,
@@ -93,7 +93,6 @@ class Collector:
             "net_recv_rate": self._rate(net_io, last_net, "bytes_recv", dt),
             "process_count": len(self.ps.pids()),
             "cpu_temperature": temp,
-            "fan_rpm": fan,
             "uptime_s": round(time.time() - boot, 1),
             "boot_time": datetime.fromtimestamp(boot, timezone.utc).isoformat(),
         }

@@ -85,7 +85,7 @@ def record_state_change(pc, state, when, *, session_status=None, usage_status=No
 TELEMETRY_FIELDS = (
     "cpu_pct", "cpu_per_core", "ram_pct", "ram_used_gb", "ram_available_gb", "disk_pct",
     "disk_read_rate", "disk_write_rate", "net_sent_rate", "net_recv_rate", "process_count",
-    "cpu_temperature", "fan_rpm", "uptime_s",
+    "cpu_temperature", "uptime_s",
 )
 
 

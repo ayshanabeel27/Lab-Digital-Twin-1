@@ -24,7 +24,7 @@ from .settings import get_thresholds
 SAMPLE_COLUMNS = (
     "cpu_pct", "cpu_per_core", "ram_pct", "ram_used_gb", "ram_available_gb", "disk_pct",
     "disk_read_rate", "disk_write_rate", "net_sent_rate", "net_recv_rate", "process_count",
-    "cpu_temperature", "fan_rpm", "uptime_s",
+    "cpu_temperature", "uptime_s",
 )
 
 
@@ -74,11 +74,6 @@ def _max(values):
     return max(vals) if vals else None
 
 
-def _min(values):
-    vals = [v for v in values if v is not None]
-    return min(vals) if vals else None
-
-
 def aggregate_pending(now=None) -> int:
     """Roll complete windows of raw samples into `telemetry`. Returns rows written."""
     now = now or utcnow()
@@ -111,7 +106,7 @@ def aggregate_pending(now=None) -> int:
         per_core = [round(sum(c[k] for c in cores) / len(cores), 2) for k in range(n_cores)] if cores else None
         io = [(i.disk_read_rate or 0) + (i.disk_write_rate or 0) for i in items
               if i.disk_read_rate is not None or i.disk_write_rate is not None]
-        missing = [name for name in ("cpu_temperature", "fan_rpm") if all(v is None for v in col(name))]
+        missing = [name for name in ("cpu_temperature",) if all(v is None for v in col(name))]
         values = dict(
             computer_pk=pc_pk, timestamp=start, window_seconds=window_s, sample_count=len(items),
             cpu_pct=_mean(col("cpu_pct")), cpu_pct_max=_max(col("cpu_pct")), cpu_per_core=per_core,
@@ -123,7 +118,6 @@ def aggregate_pending(now=None) -> int:
             net_sent_rate=_mean(col("net_sent_rate")), net_recv_rate=_mean(col("net_recv_rate")),
             process_count=_mean(col("process_count")),
             cpu_temperature=_mean(col("cpu_temperature")), cpu_temperature_max=_max(col("cpu_temperature")),
-            fan_rpm=_mean(col("fan_rpm")), fan_rpm_min=_min(col("fan_rpm")),
             data_quality_status=("unavailable: " + ", ".join(missing)) if missing else "ok",
         )
         stmt = insert(Telemetry).values(**values)

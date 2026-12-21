@@ -103,7 +103,6 @@ function ComputerDetails({ computer, alerts = [], now, onClose, show3dLink = fal
             <Metric label="RAM usage" value={t.ram_pct} unit="%" />
             <Metric label="Disk usage" value={t.disk_pct} unit="%" />
             <Metric label="CPU temperature" value={t.cpu_temperature} unit="°C" hint="Hardware-dependent; shown as unavailable when the PC cannot report it" />
-            <Metric label="Fan speed" value={t.fan_rpm} unit="RPM" digits={0} />
             <Metric label="Processes" value={t.process_count} digits={0} />
             <Metric label="Disk read" value={t.disk_read_rate} unit="MB/s" digits={2} />
             <Metric label="Disk write" value={t.disk_write_rate} unit="MB/s" digits={2} />

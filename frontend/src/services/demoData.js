@@ -65,7 +65,6 @@ export function demoComputers(now = Date.now()) {
             ram_pct: ram,
             disk_pct: disk,
             cpu_temperature: temp,
-            fan_rpm: null,
             process_count: 120 + Math.round(cpu * 1.5),
             disk_read_rate: +(cpu / 40).toFixed(2),
             disk_write_rate: +(cpu / 60).toFixed(2),

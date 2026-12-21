@@ -41,7 +41,7 @@ class FakePs:
 
 class NoSensors:
     def read(self):
-        return None, None
+        return None
 
 
 class Clock:
@@ -85,7 +85,7 @@ def test_missing_hardware_sensors_are_null(config):
     c, _, clock = make(config)
     clock.t += 5
     s = c.collect()
-    assert s["cpu_temperature"] is None and s["fan_rpm"] is None
+    assert s["cpu_temperature"] is None
 
 
 def test_no_personal_data_fields(config):
@@ -95,7 +95,7 @@ def test_no_personal_data_fields(config):
     assert keys == {
         "computer_id", "room_id", "timestamp", "cpu_pct", "cpu_per_core", "ram_pct", "ram_used_gb",
         "ram_available_gb", "disk_pct", "disk_read_rate", "disk_write_rate", "net_sent_rate", "net_recv_rate",
-        "process_count", "cpu_temperature", "fan_rpm", "uptime_s", "boot_time",
+        "process_count", "cpu_temperature", "uptime_s", "boot_time",
     }
 
 

@@ -14,7 +14,7 @@ since the last keyboard or mouse input.
 
 | Every | Endpoint | Contents |
 |---|---|---|
-| 5 s (sent in batches every 15 s) | `POST /api/telemetry` | CPU % (total and per core), RAM % / used / available, disk % of the system drive, disk read/write MB/s, network sent/received MB/s, process count, uptime, boot time, CPU temperature and fan RPM (null unless LibreHardwareMonitor is running) |
+| 5 s (sent in batches every 15 s) | `POST /api/telemetry` | CPU % (total and per core), RAM % / used / available, disk % of the system drive, disk read/write MB/s, network sent/received MB/s, process count, uptime, boot time, CPU temperature (null unless LibreHardwareMonitor is running) |
 | 30 s | `POST /api/heartbeat` | session (`logged_in` / `locked` / `logged_out`), usage (`active` / `idle` / `unknown`), idle seconds, agent version |
 | when it happens | `POST /api/status` | `sleep`, `wake`, `shutdown` (orderly only), `lock`, `unlock`, `logon`, `logoff`, `agent_start` (with OS/CPU/RAM details), `agent_stop` |
 
@@ -36,7 +36,7 @@ Notes on the values:
 agent/
   config.py        per-PC JSON config (no IDs or keys in code)
   collector.py     psutil counters -> one sample
-  sensors.py       CPU temperature / fan via LibreHardwareMonitor WMI (optional)
+  sensors.py       CPU temperature via LibreHardwareMonitor WMI (optional)
   buffer.py        SQLite outbox: samples and events wait here until the server confirms them
   sender.py        HTTP client; sorts errors into retry / bad key / invalid data
   runner.py        the loop: sample, flush, heartbeat, backoff (5 s to 300 s), OS events
@@ -80,11 +80,10 @@ On the lab PC, in an **elevated** PowerShell:
 3. Edit `configs\PC01.json`: set `server_url` to the Pi's address (for example
    `http://192.168.1.50`, the address in the templates is only an example) and paste the key
    into `api_key`. Do not commit the edited file.
-4. Optional, for CPU temperature and fan: install
+4. Optional, for CPU temperature: install
    [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) and keep
    it running (Options: Run on Windows startup, Start minimized). Its WMI sensors are read from
-   `root\LibreHardwareMonitor`. Without it, these two values are `null`. Some boards expose no
-   fan reading even with it.
+   `root\LibreHardwareMonitor`. Without it, the temperature is `null`.
 5. Run:
    ```powershell
    powershell -ExecutionPolicy Bypass -File installer\install.ps1 -ConfigFile configs\PC01.json

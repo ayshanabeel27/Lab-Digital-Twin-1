@@ -26,7 +26,7 @@ def test_aggregation_rolls_up_complete_windows(client, agent_headers):
     assert row.cpu_pct == 20.0 and row.cpu_pct_max == 30.0
     assert row.cpu_per_core == [20.0, 30.0]
     assert row.disk_read_rate == 0.5  # stored as a rate (MB/s), not a cumulative counter
-    assert row.data_quality_status == "unavailable: cpu_temperature, fan_rpm"
+    assert row.data_quality_status == "unavailable: cpu_temperature"
     assert db.session.query(TelemetrySample).filter_by(aggregated=False).count() == 1
     assert aggregate_pending() == 0  # idempotent
 
