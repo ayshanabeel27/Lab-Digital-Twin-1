@@ -13,7 +13,7 @@ from sqlalchemy import func, literal_column, select
 from ..auth import admin_required
 from ..errors import ApiError
 from ..extensions import db
-from ..models import Alert, Computer, ComputerStatusEvent, EnvironmentalReading, Telemetry
+from ..models import Alert, Computer, ComputerStatusEvent, EnvironmentalReading, Prediction, Telemetry
 from ..services.settings import get_thresholds
 from ..utils import iso
 from .params import parse_limit, parse_range
@@ -253,3 +253,79 @@ def events():
         {"computer_id": cid, "timestamp": iso(e.timestamp), "event_type": e.event_type, "source": e.source,
          "session_status": e.session_status, "power_state": e.power_state}
         for e, cid in rows]})
+
+
+@bp.get("/risk-history")
+@admin_required
+def risk_history():
+    """One PC's AI health-risk scores over time, oldest first, with the main
+    reason for each. ?computer_id= (required), ?from, ?to (default 7 days)."""
+    cid = request.args.get("computer_id")
+    if not cid:
+        raise ApiError(400, "bad_request", "'computer_id' is required.")
+    pc = db.session.execute(select(Computer).where(Computer.computer_id == cid)).scalar_one_or_none()
+    if pc is None:
+        raise ApiError(404, "not_found", f"Computer {cid} is not registered.")
+    since, until = parse_range(request.args, default_hours=24 * 7)
+    rows = db.session.execute(
+        select(Prediction).where(Prediction.computer_pk == pc.id, Prediction.timestamp >= since,
+                                 Prediction.timestamp < until, Prediction.prediction_type == "health_risk")
+        .order_by(Prediction.timestamp).limit(5000)
+    ).scalars().all()
+
+    def top(p):
+        factors = (p.explanation or {}).get("factors") or []
+        return max(factors, key=lambda f: f.get("points", 0)) if factors else None
+
+    return jsonify({"computer_id": cid, "from": iso(since), "to": iso(until), "points": [
+        {"timestamp": iso(p.timestamp), "risk_score": p.risk_score, "risk_level": p.risk_level,
+         "summary": p.explanation_summary, "top_factor": top(p),
+         "factors": (p.explanation or {}).get("factors") or []}
+        for p in rows]})
+
+
+@bp.get("/risk-drivers")
+@admin_required
+def risk_drivers():
+    """What drove the AI health-risk scores across the lab in a window
+    (?from, ?to, default 7 days): points per (kind, feature) summed over every
+    assessment, the share of all points, and a per-PC summary."""
+    since, until = parse_range(request.args, default_hours=24 * 7)
+    rows = db.session.execute(
+        select(Prediction, Computer.computer_id).join(Computer, Computer.id == Prediction.computer_pk)
+        .where(Prediction.timestamp >= since, Prediction.timestamp < until, Prediction.prediction_type == "health_risk")
+    ).all()
+    levels = {"healthy": 0, "warning": 0, "critical": 0, "unknown": 0}
+    drivers, pcs = {}, {}
+    rank = {"unknown": 0, "healthy": 1, "warning": 2, "critical": 3}
+    for p, cid in rows:
+        levels[p.risk_level] = levels.get(p.risk_level, 0) + 1
+        pc = pcs.setdefault(cid, {"computer_id": cid, "assessed": 0, "scores": [], "worst_level": "unknown", "drivers": {}})
+        if p.risk_score is None:
+            continue
+        pc["assessed"] += 1
+        pc["scores"].append(p.risk_score)
+        if rank.get(p.risk_level, 0) > rank[pc["worst_level"]]:
+            pc["worst_level"] = p.risk_level
+        for f in (p.explanation or {}).get("factors") or []:
+            key = (f.get("kind"), f.get("feature"))
+            d = drivers.setdefault(key, {"kind": key[0], "feature": key[1], "points": 0.0, "count": 0})
+            d["points"] += f.get("points", 0)
+            d["count"] += 1
+            pc["drivers"][key] = pc["drivers"].get(key, 0) + f.get("points", 0)
+    total = sum(d["points"] for d in drivers.values()) or 1
+    out = sorted(drivers.values(), key=lambda d: -d["points"])
+    for d in out:
+        d["points"] = round(d["points"], 1)
+        d["share"] = round(d["points"] / total, 3)
+
+    def pc_json(pc):
+        top = max(pc["drivers"].items(), key=lambda kv: kv[1])[0] if pc["drivers"] else None
+        s = pc["scores"]
+        return {"computer_id": pc["computer_id"], "assessed": pc["assessed"], "worst_level": pc["worst_level"],
+                "avg_score": round(sum(s) / len(s), 1) if s else None, "max_score": max(s) if s else None,
+                "top_driver": {"kind": top[0], "feature": top[1]} if top else None}
+
+    return jsonify({"from": iso(since), "to": iso(until), "assessed": sum(levels[k] for k in levels if k != "unknown"),
+                    "levels": levels, "drivers": out,
+                    "by_pc": [pc_json(pcs[k]) for k in sorted(pcs)]})

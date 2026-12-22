@@ -3,7 +3,7 @@
  * data (source: "demo"), never anything presented as real lab readings.
  */
 import { IS_DEMO, apiRequest } from "./api";
-import { demoEvents, demoReport, demoSimulation, demoTelemetrySeries, demoUsage } from "./demoAnalytics";
+import { demoEvents, demoReport, demoRiskDrivers, demoRiskHistory, demoSimulation, demoTelemetrySeries, demoUsage } from "./demoAnalytics";
 import { demoAlerts } from "./demoData";
 
 export async function fetchTelemetrySeries({ metric, from, to, bucketMinutes, signal } = {}) {
@@ -51,4 +51,18 @@ export async function fetchSimulationHistory({ signal } = {}) {
 
 export async function fetchSimulationRun(id) {
   return apiRequest(`/simulation/${id}`);
+}
+
+/** What drove the AI health-risk scores across the lab in the window. */
+export async function fetchRiskDrivers({ from, to, signal } = {}) {
+  if (IS_DEMO) return demoRiskDrivers(from.getTime(), to.getTime());
+  const q = new URLSearchParams({ from: from.toISOString(), to: to.toISOString() });
+  return apiRequest(`/analytics/risk-drivers?${q}`, { signal });
+}
+
+/** One PC's AI health-risk scores over time, oldest first. */
+export async function fetchRiskHistory({ computerId, from, to, signal } = {}) {
+  if (IS_DEMO) return demoRiskHistory(computerId, from.getTime(), to.getTime());
+  const q = new URLSearchParams({ computer_id: computerId, from: from.toISOString(), to: to.toISOString() });
+  return apiRequest(`/analytics/risk-history?${q}`, { signal });
 }

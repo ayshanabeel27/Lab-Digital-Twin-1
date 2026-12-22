@@ -10,6 +10,7 @@ import Occupancy from "./pages/Occupancy";
 import Alerts from "./pages/Alerts";
 import Environment from "./pages/Environment";
 import Predictions from "./pages/Predictions";
+import ExplainableAI from "./pages/ExplainableAI";
 import Telemetry from "./pages/Telemetry";
 import Reports from "./pages/Reports";
 import Simulation from "./pages/Simulation";
@@ -33,7 +34,7 @@ function AppRoutes() {
           <Route path="reports" element={<Reports />} />
           <Route path="simulation" element={<Simulation />} />
           <Route path="predictions" element={<Predictions />} />
-          <Route path="explainability" element={<Predictions />} />
+          <Route path="explainability" element={<ExplainableAI />} />
           {Object.entries(PLACEHOLDERS).map(([path, props]) => (
             <Route key={path} path={path.slice(1)} element={<SectionPlaceholder {...props} />} />
           ))}
