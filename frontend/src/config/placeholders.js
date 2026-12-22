@@ -14,20 +14,6 @@ export const PLACEHOLDERS = {
     needs: "Needs the PZEM module revision and serial protocol confirmed before any collection code is written.",
     planned: ["Voltage, current, power, energy, frequency, power factor", "Measured vs estimated power with MAE, RMSE, MAPE", "Estimates for other PCs only if validated, and labelled as estimates"],
   },
-  "/predictions": {
-    title: "AI Failure Prediction",
-    description: "Prototype risk scores from anomaly detection and transparent rules.",
-    phase: 7,
-    needs: "Needs real telemetry history in PostgreSQL. Results will be labelled as prototype risk scores, not failure probabilities.",
-    planned: ["Risk score and level per PC", "Model version and features used", "Test cases TC11–TC20 with actual results"],
-  },
-  "/explainability": {
-    title: "Explainable AI",
-    description: "Why a computer received a warning or critical score.",
-    phase: 7,
-    needs: "Needs the prediction pipeline. Explanations will come from the actual rules or SHAP values, never written by hand.",
-    planned: ["Most influential features and their direction", "Rule contributions for rule-based scores", "Data-quality and model-limitation warnings"],
-  },
   "/simulation": {
     title: "Simulation and What-if Analysis",
     description: "Run hypothetical scenarios without touching real data.",

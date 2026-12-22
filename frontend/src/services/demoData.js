@@ -139,3 +139,23 @@ export function demoEnvironmentHistory(fromMs, toMs, bucketMinutes) {
   }
   return { readings, bucket_minutes: bucketMinutes || null, ambient_temp_warning_c: 30, source: "demo" };
 }
+
+/** Demo-mode health-risk assessments, shaped like the backend's, labelled as demo on the page. */
+export function demoPredictions(now = Date.now()) {
+  const ts = new Date(now - 120000).toISOString();
+  const base = (id, level, score, factors, summary, action) => ({
+    computer_id: id, timestamp: ts, model_version: "health-risk-1.0", risk_score: score, risk_level: level,
+    prediction_type: "health_risk", prediction_horizon: "current", data_quality: "ok", source: "demo",
+    explanation_summary: summary, recommended_action: action,
+    explanation: { factors, recent: { cpu_temperature: level === "healthy" ? 38 : 79, cpu_pct: 6, ram_pct: 44, disk_pct: 61, process_count: 205 } },
+  });
+  const ok = "Behaving normally compared with its own history and the other PCs.";
+  return [
+    ...["PC01", "PC02", "PC03", "PC04", "PC05", "PC06", "PC07", "PC08", "PC10", "PC11"].map((id) => base(id, "healthy", 0, [], ok, null)),
+    base("PC09", "warning", 32.3, [
+      { feature: "cpu_temperature", kind: "peers", points: 22.3, text: "CPU temperature 79 °C is far above the other lab PCs (their median is 37 °C)." },
+      { feature: "cpu_temperature", kind: "limit", points: 10, text: "CPU temperature 79 °C is within 10 °C of the warning limit (80 °C)." },
+    ], "CPU temperature 79 °C is far above the other lab PCs (their median is 37 °C). (+1 more factor)",
+    "Check the PC's cooling: clean dust from fans and vents and make sure the airflow is not blocked."),
+  ];
+}

@@ -4,7 +4,7 @@
  * the clearly labelled demonstration data.
  */
 import { IS_DEMO, apiRequest } from "./api";
-import { demoAlerts, demoComputers, demoEnvironmentHistory } from "./demoData";
+import { demoAlerts, demoComputers, demoEnvironmentHistory, demoPredictions } from "./demoData";
 
 export async function fetchComputers({ signal } = {}) {
   if (IS_DEMO) return demoComputers();
@@ -63,4 +63,14 @@ export async function fetchEnvironmentHistory({ from, to, bucketMinutes, signal 
   const q = new URLSearchParams({ from: from.toISOString(), to: to.toISOString() });
   if (bucketMinutes) q.set("bucket_minutes", String(bucketMinutes));
   return apiRequest(`/environment/history?${q}`, { signal });
+}
+
+/** Latest health-risk assessment per PC (from the backend's AI engine). */
+export async function fetchPredictions({ signal } = {}) {
+  if (IS_DEMO) return { predictions: demoPredictions(), source: "demo" };
+  return apiRequest("/predictions", { signal });
+}
+
+export async function runPredictions() {
+  return apiRequest("/predictions/run", { method: "POST" });
 }

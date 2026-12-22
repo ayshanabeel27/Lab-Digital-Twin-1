@@ -123,7 +123,7 @@ function Environment() {
 
       {!error && data && data.readings.length > 0 && showTable && (
         <section className="panel table-wrap">
-          <table className="table">
+          <table className="data-table">
             <caption className="muted small">
               {data.readings.length} {range.bucket ? `${range.bucket}-minute averages` : "readings"}, newest first
             </caption>
