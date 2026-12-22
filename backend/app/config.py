@@ -41,6 +41,20 @@ class Config:
     MAX_CLOCK_SKEW_S = _int("MAX_CLOCK_SKEW_S", 300)
     MAX_BATCH_SIZE = _int("MAX_BATCH_SIZE", 500)
 
+    # Alert emails (all optional; nothing is sent unless SMTP_HOST and ALERT_EMAIL_TO are set).
+    SMTP_HOST = os.environ.get("SMTP_HOST", "")
+    SMTP_PORT = _int("SMTP_PORT", 587)
+    SMTP_USER = os.environ.get("SMTP_USER", "")
+    SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
+    SMTP_FROM = os.environ.get("SMTP_FROM", "") or os.environ.get("SMTP_USER", "")
+    ALERT_EMAIL_TO = [a.strip() for a in os.environ.get("ALERT_EMAIL_TO", "").split(",") if a.strip()]
+    ALERT_EMAIL_MIN_SEVERITY = os.environ.get("ALERT_EMAIL_MIN_SEVERITY", "warning")
+    # Alerts older than this when the mail could finally be sent are skipped, so a long
+    # outage does not end in a flood of stale emails.
+    ALERT_EMAIL_MAX_AGE_H = _int("ALERT_EMAIL_MAX_AGE_H", 24)
+    LAB_TIMEZONE = os.environ.get("LAB_TIMEZONE", "Asia/Kolkata")
+    DASHBOARD_URL = os.environ.get("DASHBOARD_URL", "")
+
     RATELIMIT_STORAGE_URI = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
     RATELIMIT_HEADERS_ENABLED = True
 
@@ -50,3 +64,5 @@ class TestConfig(Config):
     SECRET_KEY = "test-secret-key"
     SQLALCHEMY_DATABASE_URI = os.environ.get("TEST_DATABASE_URL")
     RATELIMIT_ENABLED = True
+    SMTP_HOST = ""
+    ALERT_EMAIL_TO = []

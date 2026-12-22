@@ -257,6 +257,8 @@ class Alert(db.Model):
     acknowledged_by: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id", ondelete="SET NULL"))
     acknowledged_at: Mapped[object | None] = mapped_column(TS)
     resolved_at: Mapped[object | None] = mapped_column(TS)
+    # When the alert email went out (or was skipped). Null means still to be sent.
+    emailed_at: Mapped[object | None] = mapped_column(TS)
 
     computer = relationship("Computer")
     __table_args__ = (

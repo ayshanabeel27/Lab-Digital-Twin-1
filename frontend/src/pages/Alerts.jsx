@@ -49,6 +49,7 @@ function Alerts() {
                   <StatusPill value={a.severity} />
                   <span className="muted small" title={formatTime(a.timestamp)}>{formatAge(a.timestamp, now)}</span>
                   {a.source === "demo" && <span className="tag tag-demo">Demo</span>}
+                  {a.details?.simulated === true && <span className="tag tag-demo">Simulated</span>}
                 </div>
                 <p>{a.message}</p>
                 {a.recommended_action && <p className="muted small">Recommended: {a.recommended_action}</p>}

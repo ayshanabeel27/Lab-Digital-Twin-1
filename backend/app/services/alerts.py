@@ -1,4 +1,8 @@
-"""Alert creation with de-duplication: one open alert per (computer, type)."""
+"""Alert creation with de-duplication: one open alert per (computer, type).
+Simulated alerts (details.simulated, made by `flask simulate-alerts` for
+demonstrations) are kept apart: real readings never merge into or resolve them."""
+from sqlalchemy import or_
+
 from ..extensions import db
 from ..models import Alert
 from ..utils import utcnow
@@ -11,6 +15,7 @@ def open_alert(computer_pk, alert_type):
             Alert.alert_type == alert_type,
             Alert.resolved_at.is_(None),
             Alert.acknowledged.is_(False),
+            or_(Alert.details.is_(None), Alert.details["simulated"].astext.is_distinct_from("true")),
         )
     ).scalars().first()
 
@@ -24,6 +29,7 @@ def raise_alert(computer_pk, alert_type, severity, message, recommended_action=N
             existing.severity = "critical"
             existing.message = message
             existing.details = details
+            existing.emailed_at = None  # e-mail again: it is now critical
         return existing
     alert = Alert(
         computer_pk=computer_pk,

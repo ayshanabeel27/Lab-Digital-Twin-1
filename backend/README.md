@@ -61,3 +61,31 @@ pytest -q
 
 `reset-admin-password`, `revoke-key <first 12 chars of key>`,
 `run-jobs --once`.
+
+## Alert e-mails
+
+The jobs worker (`flask --app wsgi run-jobs`) e-mails every new warning or
+critical alert to `ALERT_EMAIL_TO`, once per alert (again if it escalates to
+critical). Set the `SMTP_*` and `ALERT_EMAIL_*` values in `.env` (see
+`.env.example`), restart `labtwin-jobs`, then check with:
+
+```
+flask --app wsgi send-test-email
+```
+
+The Pi needs internet to send mail. If it cannot reach the mail server, alerts
+stay pending and are sent when it can; alerts older than
+`ALERT_EMAIL_MAX_AGE_H` (24 h) are skipped. For Gmail, use an App Password.
+
+## Simulated alerts (demonstrations)
+
+```
+flask --app wsgi simulate-alerts            # six unusual conditions on PC03, PC05, PC07, PC09, PC11 and the room
+flask --app wsgi simulate-alerts --pc PC09  # just one
+flask --app wsgi clear-simulated-alerts     # remove them all
+```
+
+They are ordinary alerts marked `details.simulated = true`: shown on the
+dashboard with a "Simulated" tag and e-mailed with a `[SIMULATED]` subject.
+Real readings never merge into or resolve them, and no telemetry or sensor
+readings are written, so the collected data stays genuine.
