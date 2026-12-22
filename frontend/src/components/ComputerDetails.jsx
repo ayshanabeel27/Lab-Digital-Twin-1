@@ -115,7 +115,7 @@ function ComputerDetails({ computer, alerts = [], now, onClose, show3dLink = fal
       <h3 className="section-title">Energy</h3>
       <p className="muted small">
         {computer.assigned_meter_id
-          ? `Metered by ${computer.assigned_meter_id}. Meter readings arrive in phase 5.`
+          ? `Metered by ${computer.assigned_meter_id}. Readings are on the Energy page.`
           : "No energy meter assigned. Power is not measured for this PC."}
       </p>
 

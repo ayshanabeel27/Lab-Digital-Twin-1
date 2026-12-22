@@ -14,13 +14,6 @@ export const PLACEHOLDERS = {
     needs: "Needs the DHT22 to be wired to the Raspberry Pi and its collection service running.",
     planned: ["Ambient temperature and humidity history", "CPU temperature minus ambient temperature per PC", "Correlation charts (correlation, not causation)"],
   },
-  "/energy": {
-    title: "Energy Monitoring",
-    description: "Measured power for PC01 and PC02 from the two PZEM-004T meters.",
-    phase: 5,
-    needs: "Needs the PZEM module revision and serial protocol confirmed before any collection code is written.",
-    planned: ["Voltage, current, power, energy, frequency, power factor", "Measured vs estimated power with MAE, RMSE, MAPE", "Estimates for other PCs only if validated, and labelled as estimates"],
-  },
   "/predictions": {
     title: "AI Failure Prediction",
     description: "Prototype risk scores from anomaly detection and transparent rules.",

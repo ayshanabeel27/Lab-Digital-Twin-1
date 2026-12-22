@@ -54,7 +54,7 @@ function Overview() {
           title="Metered power"
           value={formatValue(energy?.total_active_power, null, 0)}
           unit="W"
-          hint={energy ? "PC01 + PC02, measured" : "No meter reading yet (phase 5)"}
+          hint={energy?.readings?.length ? `${energy.readings.map((r) => r.computer_id ?? r.meter_id).join(" + ")} · ${formatAge(energy.timestamp, now)}` : "No meter reading yet"}
         />
         <StatusCard title="Open alerts" value={openAlerts.length} tone={openAlerts.length ? "warn" : "ok"} />
       </div>

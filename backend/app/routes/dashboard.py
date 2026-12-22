@@ -7,6 +7,7 @@ from ..errors import ApiError, not_implemented
 from ..extensions import db
 from ..models import Alert, BackupHistory, Computer, Prediction, SimulationRun, Telemetry
 from ..services.computers import get_computer, serialize_computer
+from ..services.power_validation import validate_power
 from ..services.settings import get_alert_recipients, get_thresholds, update_alert_recipients, update_thresholds
 from ..utils import iso, utcnow
 from .params import parse_limit, parse_range
@@ -226,7 +227,10 @@ def analytics_energy():
 @bp.get("/analytics/telemetry-validation")
 @admin_required
 def analytics_validation():
-    return not_implemented(9, "Telemetry and energy-meter validation (MAE, RMSE, MAPE)")
+    """Measured vs estimated power for a metered PC: ?computer_id= (default PC01), ?from, ?to (default 24 h)."""
+    pc = get_computer(request.args.get("computer_id", "PC01"))
+    since, until = parse_range(request.args, default_hours=24)
+    return jsonify(validate_power(pc, since, until))
 
 
 @bp.get("/settings/thresholds")

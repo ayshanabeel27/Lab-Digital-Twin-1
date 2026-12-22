@@ -5,6 +5,7 @@
  */
 import { IS_DEMO, apiRequest } from "./api";
 import { demoAlerts, demoComputers } from "./demoData";
+import { demoPowerValidation } from "./demoEnergy";
 
 export async function fetchComputers({ signal } = {}) {
   if (IS_DEMO) return demoComputers();
@@ -28,6 +29,15 @@ export async function fetchEnvironment({ signal } = {}) {
 export async function fetchEnergy({ signal } = {}) {
   if (IS_DEMO) return null;
   return apiRequest("/energy", { signal });
+}
+
+/** Measured vs estimated power of a metered PC over the last `hours`. */
+export async function fetchPowerValidation(computerId, hours, { signal } = {}) {
+  if (IS_DEMO) return demoPowerValidation(computerId, hours);
+  const to = new Date();
+  const from = new Date(to - hours * 3600 * 1000);
+  const query = new URLSearchParams({ computer_id: computerId, from: from.toISOString(), to: to.toISOString() });
+  return apiRequest(`/analytics/telemetry-validation?${query}`, { signal });
 }
 
 export async function fetchLabSnapshot({ signal } = {}) {
