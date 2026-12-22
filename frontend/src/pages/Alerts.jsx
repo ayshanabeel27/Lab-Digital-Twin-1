@@ -2,6 +2,7 @@ import { useState } from "react";
 import PageHeader from "../components/common/PageHeader";
 import StatusPill from "../components/common/StatusPill";
 import EmptyState from "../components/common/EmptyState";
+import EmailAlertSettings from "../components/EmailAlertSettings";
 import { useLabData } from "../hooks/useLabData";
 import { formatAge, formatTime } from "../utils/status";
 import { acknowledgeAlert } from "../services/labService";
@@ -36,6 +37,7 @@ function Alerts() {
           ))}
         </div>
       </div>
+      <EmailAlertSettings isDemo={isDemo} />
       {ackError && <p className="note note-error" role="alert">{ackError}</p>}
       <section className="panel">
         {rows.length === 0 ? (
@@ -49,6 +51,7 @@ function Alerts() {
                   <StatusPill value={a.severity} />
                   <span className="muted small" title={formatTime(a.timestamp)}>{formatAge(a.timestamp, now)}</span>
                   {a.source === "demo" && <span className="tag tag-demo">Demo</span>}
+                  {a.details?.simulated === true && <span className="tag tag-demo">Simulated</span>}
                 </div>
                 <p>{a.message}</p>
                 {a.recommended_action && <p className="muted small">Recommended: {a.recommended_action}</p>}

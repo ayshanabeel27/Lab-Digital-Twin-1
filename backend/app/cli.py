@@ -84,11 +84,46 @@ def register_cli(app):
         db.session.commit()
         click.echo(f"Revoked {len(creds)} key(s).")
 
+    @app.cli.command("send-test-email")
+    def send_test_email():
+        """Send one test e-mail to the alert recipients to check the SMTP settings in .env."""
+        from .services.notify import build_test_message, email_configured, send_email
+
+        if not email_configured():
+            raise click.ClickException("Set SMTP_HOST, SMTP_USER and SMTP_PASSWORD in backend/.env, and add at least "
+                                       "one address (dashboard Alerts page, or ALERT_EMAIL_TO in .env).")
+        msg = build_test_message()
+        try:
+            send_email(msg)
+        except Exception as e:  # show the reason plainly
+            raise click.ClickException(f"Could not send: {e}")
+        click.echo(f"Sent to {msg['To']}.")
+
+    @app.cli.command("simulate-alerts")
+    @click.option("--pc", "only_pc", default=None, help="Only the scenario for this PC, e.g. PC09.")
+    def simulate_alerts(only_pc):
+        """Create simulated unusual-condition alerts for a demonstration (marked as simulated).
+        The jobs worker e-mails them within about 30 s."""
+        from .services.simulate import create_simulated_alerts
+
+        created = create_simulated_alerts(only_pc)
+        for a in created:
+            click.echo(f"  {a.severity:8} {a.computer.computer_id if a.computer else 'Lab':5} {a.message}")
+        click.echo(f"Created {len(created)} simulated alert(s). Remove them with: flask --app wsgi clear-simulated-alerts")
+
+    @app.cli.command("clear-simulated-alerts")
+    def clear_simulated():
+        """Delete every simulated alert. Real alerts are not touched."""
+        from .services.simulate import clear_simulated_alerts
+
+        click.echo(f"Deleted {clear_simulated_alerts()} simulated alert(s).")
+
     @app.cli.command("run-jobs")
     @click.option("--once", is_flag=True, help="Run each job once and exit.")
     @click.option("--interval", default=30, show_default=True, help="Seconds between runs.")
     def run_jobs(once, interval):
-        """Background worker: heartbeat watchdog, telemetry aggregation, raw purge."""
+        """Background worker: heartbeat watchdog, telemetry aggregation, raw purge, alert e-mails."""
+        from .services.notify import send_pending_alert_emails
         from .services.telemetry import aggregate_pending, purge_raw_samples
         from .services.watchdog import check_heartbeats
 
@@ -101,9 +136,10 @@ def register_cli(app):
                 if once or time.monotonic() - last_purge > 3600:
                     purged = purge_raw_samples()
                     last_purge = time.monotonic()
-                if unreachable or windows or purged:
-                    app.logger.info("jobs: %s newly unreachable, %s windows aggregated, %s raw samples purged",
-                                    unreachable, windows, purged)
+                emailed = send_pending_alert_emails()
+                if unreachable or windows or purged or emailed:
+                    app.logger.info("jobs: %s newly unreachable, %s windows aggregated, %s raw samples purged, "
+                                    "%s alert e-mail(s) sent", unreachable, windows, purged, emailed)
             except Exception:  # keep the worker alive; the error is logged
                 db.session.rollback()
                 app.logger.exception("Background job failed")
