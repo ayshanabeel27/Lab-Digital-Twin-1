@@ -4,16 +4,19 @@ Both endpoints read the persisted 1-minute aggregates (the `telemetry` table)
 and never invent data: a PC that was off simply has no rows, and that shows up
 as a gap in the charts and as fewer hours "on" in the usage summary.
 """
-from flask import Blueprint, current_app, jsonify, request
+import csv
+import io
+
+from flask import Blueprint, Response, current_app, jsonify, request
 from sqlalchemy import func, literal_column, select
 
 from ..auth import admin_required
 from ..errors import ApiError
 from ..extensions import db
-from ..models import Computer, Telemetry
+from ..models import Alert, Computer, ComputerStatusEvent, EnvironmentalReading, Telemetry
 from ..services.settings import get_thresholds
 from ..utils import iso
-from .params import parse_range
+from .params import parse_limit, parse_range
 
 bp = Blueprint("analytics", __name__, url_prefix="/api/analytics")
 
@@ -131,3 +134,122 @@ def usage_summary():
         })
     return jsonify({"from": iso(since), "to": iso(until), "days": round(days, 2), "timezone": tz,
                     "computers": computers})
+
+
+# ---------------------------------------------------------------- reports
+
+REPORT_COLUMNS = [
+    ("period_start", "Period start"), ("pcs_used", "PCs used"), ("pc_hours_on", "PC hours on"),
+    ("cpu_pct_avg", "Avg CPU %"), ("cpu_temperature_peak", "Peak CPU temp °C"),
+    ("room_temp_avg", "Avg room temp °C"), ("room_temp_min", "Min room temp °C"),
+    ("room_temp_max", "Max room temp °C"), ("humidity_avg", "Avg humidity %"),
+    ("sensor_readings", "Sensor readings"), ("sensor_failed", "Sensor read failures"),
+    ("alerts_critical", "Critical alerts"), ("alerts_warning", "Warning alerts"),
+    ("alerts_info", "Info alerts"), ("alerts_simulated", "Of which simulated"),
+]
+EVENT_TYPES = ("logon", "logoff", "lock", "unlock", "sleep", "wake", "shutdown",
+               "agent_start", "agent_stop", "heartbeat_timeout")
+
+
+def _report(args):
+    """Rows per day or week (lab time zone) for ?from / ?to (default 7 days)."""
+    since, until = parse_range(args, default_hours=24 * 7)
+    period = args.get("period", "day")
+    if period not in ("day", "week"):
+        raise ApiError(400, "bad_request", "'period' must be 'day' or 'week'.")
+    tz = current_app.config["LAB_TIMEZONE"]
+
+    def start_of(col):
+        # Local calendar day / ISO week (Monday) of a UTC timestamp, as a date.
+        return func.date_trunc(period, func.timezone(tz, col)).label("p")
+
+    T, R, A = Telemetry, EnvironmentalReading, Alert
+    rows = {}
+
+    def row(p):
+        key = p.date().isoformat()
+        return rows.setdefault(key, {"period_start": key, **{k: None for k, _ in REPORT_COLUMNS[1:]}})
+
+    for p, pcs, secs, cpu, tmax in db.session.execute(
+        select(start_of(T.timestamp), func.count(func.distinct(T.computer_pk)), func.sum(T.window_seconds),
+               func.avg(T.cpu_pct), func.max(T.cpu_temperature_max))
+        .where(T.timestamp >= since, T.timestamp < until).group_by("p")
+    ):
+        r = row(p)
+        r.update(pcs_used=pcs, pc_hours_on=round(float(secs) / 3600, 2), cpu_pct_avg=_r(cpu, 1),
+                 cpu_temperature_peak=_r(tmax, 1))
+
+    ok = R.data_quality_status == "ok"
+    for p, tavg, tmin, tmax, havg, n, failed in db.session.execute(
+        select(start_of(R.timestamp), func.avg(R.ambient_temperature).filter(ok),
+               func.min(R.ambient_temperature).filter(ok), func.max(R.ambient_temperature).filter(ok),
+               func.avg(R.humidity).filter(ok), func.count(), func.count().filter(~ok | R.data_quality_status.is_(None)))
+        .where(R.timestamp >= since, R.timestamp < until).group_by("p")
+    ):
+        row(p).update(room_temp_avg=_r(tavg, 1), room_temp_min=_r(tmin, 1), room_temp_max=_r(tmax, 1),
+                      humidity_avg=_r(havg, 1), sensor_readings=n, sensor_failed=failed)
+
+    simulated = A.details["simulated"].astext == "true"
+    for p, crit, warn, info, sim in db.session.execute(
+        select(start_of(A.timestamp), func.count().filter(A.severity == "critical"),
+               func.count().filter(A.severity == "warning"), func.count().filter(A.severity == "info"),
+               func.count().filter(simulated))
+        .where(A.timestamp >= since, A.timestamp < until).group_by("p")
+    ):
+        row(p).update(alerts_critical=crit, alerts_warning=warn, alerts_info=info, alerts_simulated=sim)
+
+    for r in rows.values():
+        for k in ("pcs_used", "pc_hours_on", "sensor_readings", "sensor_failed",
+                  "alerts_critical", "alerts_warning", "alerts_info", "alerts_simulated"):
+            r[k] = r[k] or 0
+    return since, until, period, tz, [rows[k] for k in sorted(rows)]
+
+
+@bp.get("/report")
+@admin_required
+def report():
+    """Lab summary per day or week: PC use, room conditions, sensor health, alerts.
+
+    ?period=day|week (default day), ?from, ?to (default the last 7 days).
+    Periods with no data at all are left out.
+    """
+    since, until, period, tz, rows = _report(request.args)
+    return jsonify({"from": iso(since), "to": iso(until), "period": period, "timezone": tz,
+                    "columns": [{"key": k, "label": label} for k, label in REPORT_COLUMNS], "rows": rows})
+
+
+@bp.get("/report.csv")
+@admin_required
+def report_csv():
+    """The same report as a CSV download (opens in Excel)."""
+    since, until, period, tz, rows = _report(request.args)
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow([label for _, label in REPORT_COLUMNS])
+    for r in rows:
+        w.writerow(["" if r[k] is None else r[k] for k, _ in REPORT_COLUMNS])
+    name = f"lab-report-{period}-{since.date().isoformat()}-to-{until.date().isoformat()}.csv"
+    # BOM so Excel reads the °C signs correctly.
+    return Response("\ufeff" + out.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@bp.get("/events")
+@admin_required
+def events():
+    """Logon, logoff, lock, sleep, wake, shutdown and agent events, newest first.
+
+    ?from, ?to (default 7 days), ?computer_id=, ?limit= (default 300). Plain
+    state-change bookkeeping rows are left out.
+    """
+    since, until = parse_range(request.args, default_hours=24 * 7)
+    E = ComputerStatusEvent
+    q = (select(E, Computer.computer_id).join(Computer, Computer.id == E.computer_pk)
+         .where(E.timestamp >= since, E.timestamp < until, E.event_type.in_(EVENT_TYPES)))
+    if "computer_id" in request.args:
+        q = q.where(Computer.computer_id == request.args["computer_id"])
+    rows = db.session.execute(q.order_by(E.timestamp.desc()).limit(parse_limit(request.args, 300, 2000))).all()
+    return jsonify({"from": iso(since), "to": iso(until), "events": [
+        {"computer_id": cid, "timestamp": iso(e.timestamp), "event_type": e.event_type, "source": e.source,
+         "session_status": e.session_status, "power_state": e.power_state}
+        for e, cid in rows]})

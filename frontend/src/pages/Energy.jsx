@@ -7,6 +7,7 @@ import { useLabData } from "../hooks/useLabData";
 import { usePolling } from "../hooks/usePolling";
 import { fetchPowerValidation } from "../services/labService";
 import { formatAge, formatValue, isStale } from "../utils/status";
+import "./Energy.css";
 
 const PC = "PC01"; // the lab has one meter, on PC01
 const RANGES = [["3 hours", 3], ["24 hours", 24], ["7 days", 168]];

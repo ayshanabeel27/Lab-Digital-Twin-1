@@ -73,3 +73,67 @@ export function demoUsage(from, to) {
   });
   return { days: +days.toFixed(2), timezone: "Asia/Kolkata", computers, source: "demo" };
 }
+
+export const REPORT_COLUMNS = [
+  ["period_start", "Period start"], ["pcs_used", "PCs used"], ["pc_hours_on", "PC hours on"],
+  ["cpu_pct_avg", "Avg CPU %"], ["cpu_temperature_peak", "Peak CPU temp °C"],
+  ["room_temp_avg", "Avg room temp °C"], ["room_temp_min", "Min room temp °C"],
+  ["room_temp_max", "Max room temp °C"], ["humidity_avg", "Avg humidity %"],
+  ["sensor_readings", "Sensor readings"], ["sensor_failed", "Sensor read failures"],
+  ["alerts_critical", "Critical alerts"], ["alerts_warning", "Warning alerts"],
+  ["alerts_info", "Info alerts"], ["alerts_simulated", "Of which simulated"],
+].map(([key, label]) => ({ key, label }));
+
+function localDate(t) {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function demoReport(from, to, period = "day") {
+  const rows = {};
+  for (let t = from; t < to; t += 86400000) {
+    const d = new Date(t);
+    if (d.getDay() === 0 || d.getDay() === 6) continue; // lab closed at weekends
+    const start = new Date(d);
+    if (period === "week") start.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    const key = localDate(start);
+    const r = rows[key] ?? (rows[key] = { period_start: key, pcs_used: 0, pc_hours_on: 0, cpu_pct_avg: 0, cpu_temperature_peak: 0,
+      room_temp_avg: 0, room_temp_min: 99, room_temp_max: 0, humidity_avg: 0, sensor_readings: 0, sensor_failed: 0,
+      alerts_critical: 0, alerts_warning: 0, alerts_info: 0, alerts_simulated: 0, _days: 0 });
+    const s = seeded(Math.floor(t / 86400000));
+    r._days += 1;
+    r.pcs_used = Math.max(r.pcs_used, 9 + Math.round(s * 2));
+    r.pc_hours_on += +(55 + s * 20).toFixed(1);
+    r.cpu_pct_avg += 6 + s * 4;
+    r.cpu_temperature_peak = Math.max(r.cpu_temperature_peak, +(84 + s * 8).toFixed(1));
+    r.room_temp_avg += 27 + s * 3;
+    r.room_temp_min = Math.min(r.room_temp_min, +(24 + s * 2).toFixed(1));
+    r.room_temp_max = Math.max(r.room_temp_max, +(30 + s * 4).toFixed(1));
+    r.humidity_avg += 52 + s * 8;
+    r.sensor_readings += 960;
+    r.sensor_failed += Math.round(40 + s * 60);
+    r.alerts_critical += s > 0.7 ? 1 : 0;
+    r.alerts_warning += Math.round(1 + s * 3);
+  }
+  const out = Object.values(rows).map(({ _days, ...r }) => ({
+    ...r, pc_hours_on: +r.pc_hours_on.toFixed(1), cpu_pct_avg: +(r.cpu_pct_avg / _days).toFixed(1),
+    room_temp_avg: +(r.room_temp_avg / _days).toFixed(1), humidity_avg: +(r.humidity_avg / _days).toFixed(1),
+  }));
+  return { period, timezone: "Asia/Kolkata", columns: REPORT_COLUMNS, rows: out.sort((a, b) => a.period_start.localeCompare(b.period_start)), source: "demo" };
+}
+
+export function demoEvents(from, to, computerId) {
+  const events = [];
+  for (let t = Math.floor(from / 86400000) * 86400000; t < to; t += 86400000) {
+    const d = new Date(t);
+    if (d.getDay() === 0 || d.getDay() === 6) continue;
+    PCS.forEach((pc, i) => {
+      if (computerId && pc !== computerId) return;
+      const on = t + (3.5 + (i % 3) * 0.5) * 3600000; // 09:00-10:00 local
+      const off = t + (11 + (i % 2)) * 3600000;
+      [[on, "agent_start"], [on + 60000, "logon"], [on + 7200000, "lock"], [on + 7500000, "unlock"], [off, "logoff"], [off + 30000, "shutdown"]]
+        .forEach(([ts, type]) => ts >= from && ts < to && events.push({ computer_id: pc, timestamp: new Date(ts).toISOString(), event_type: type, source: "agent" }));
+    });
+  }
+  return { events: events.sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, 500), source: "demo" };
+}
