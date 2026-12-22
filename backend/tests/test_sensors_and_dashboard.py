@@ -12,6 +12,29 @@ def test_environment_reading_stored_and_returned(client, admin, sensor_headers):
     assert len(admin.get("/api/environment/history").json["readings"]) == 1
 
 
+def test_environment_history_buckets(client, admin, sensor_headers):
+    from datetime import datetime, timezone
+
+    from datetime import timedelta
+
+    base = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0) - timedelta(hours=2)
+    # Two readings in one 10-minute bucket, one in the next, then a gap, then one more.
+    for secs, temp, hum in ((60, 20.0, 50.0), (120, 22.0, 54.0), (660, 25.0, 60.0), (3000, 30.0, 40.0)):
+        client.post("/api/environment", json={"sensor_id": "DHT22-1", "timestamp": ts(-secs, base),
+                                              "ambient_temperature": temp, "humidity": hum},
+                    headers=sensor_headers)
+    frm, to = ts(0, base), ts(-3600, base)
+    r = admin.get("/api/environment/history", query_string={"from": frm, "to": to, "bucket_minutes": 10}).json
+    assert r["bucket_minutes"] == 10 and r["ambient_temp_warning_c"] == 30.0
+    rows = r["readings"]
+    assert [x["count"] for x in rows] == [2, 1, 1]  # empty buckets are left out
+    assert rows[0]["ambient_temperature"] == 21.0
+    assert rows[0]["temperature_min"] == 20.0 and rows[0]["temperature_max"] == 22.0
+    assert rows[0]["humidity"] == 52.0 and rows[0]["timestamp"] == ts(0, base)
+    assert admin.get("/api/environment/history", query_string={"bucket_minutes": 0}).status_code == 400
+    assert admin.get("/api/environment/history", query_string={"bucket_minutes": "x"}).status_code == 400
+
+
 def test_environment_range_validation_and_missing_values(client, sensor_headers):
     bad = {"sensor_id": "DHT22-1", "timestamp": ts(), "ambient_temperature": 120.0, "humidity": 50.0}
     assert client.post("/api/environment", json=bad, headers=sensor_headers).status_code == 422
@@ -60,7 +83,7 @@ def test_overview_counts(client, admin, agent_headers):
 
 
 def test_not_yet_built_features_say_so(admin):
-    for method, path in (("post", "/api/predictions/run"), ("post", "/api/simulation/run"),
+    for method, path in (("post", "/api/simulation/run"),
                          ("post", "/api/backups/run"), ("get", "/api/analytics/energy")):
         r = getattr(admin, method)(path)
         assert r.status_code == 501 and r.json["error"]["code"] == "not_implemented", path

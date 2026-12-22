@@ -7,27 +7,6 @@ export const PLACEHOLDERS = {
     needs: "Needs stored telemetry from the Windows agents (phase 4) and the history API (phase 3).",
     planned: ["CPU, RAM and temperature over time", "Disk and network I/O rates", "PC comparison", "Telemetry availability and data quality"],
   },
-  "/environment": {
-    title: "Environmental Monitoring",
-    description: "Ambient temperature and humidity from the DHT22 on the Raspberry Pi.",
-    phase: 5,
-    needs: "Needs the DHT22 to be wired to the Raspberry Pi and its collection service running.",
-    planned: ["Ambient temperature and humidity history", "CPU temperature minus ambient temperature per PC", "Correlation charts (correlation, not causation)"],
-  },
-  "/predictions": {
-    title: "AI Failure Prediction",
-    description: "Prototype risk scores from anomaly detection and transparent rules.",
-    phase: 7,
-    needs: "Needs real telemetry history in PostgreSQL. Results will be labelled as prototype risk scores, not failure probabilities.",
-    planned: ["Risk score and level per PC", "Model version and features used", "Test cases TC11–TC20 with actual results"],
-  },
-  "/explainability": {
-    title: "Explainable AI",
-    description: "Why a computer received a warning or critical score.",
-    phase: 7,
-    needs: "Needs the prediction pipeline. Explanations will come from the actual rules or SHAP values, never written by hand.",
-    planned: ["Most influential features and their direction", "Rule contributions for rule-based scores", "Data-quality and model-limitation warnings"],
-  },
   "/simulation": {
     title: "Simulation and What-if Analysis",
     description: "Run hypothetical scenarios without touching real data.",
