@@ -19,7 +19,7 @@ export const NAV_GROUPS = [
     items: [
       { path: "/telemetry", label: "Telemetry Analytics", icon: "chart" },
       { path: "/environment", label: "Environment", icon: "thermo" },
-      { path: "/energy", label: "Energy", icon: "bolt", phase: 5 },
+      { path: "/energy", label: "Energy", icon: "bolt" },
       { path: "/predictions", label: "AI Health Risk", icon: "spark" },
       { path: "/explainability", label: "Explainable AI", icon: "info" },
       { path: "/simulation", label: "Simulation", icon: "flask", phase: 8 },

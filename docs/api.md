@@ -115,7 +115,8 @@ MB/s, computed from counter deltas), `process_count`, `cpu_temperature` (°C),
 | GET | `/telemetry?from=&to=` | Aggregates for all PCs, default last hour |
 | GET | `/analytics/overview` | Counts by state and health, open alerts |
 | GET | `/analytics/computers?from=&to=` | Per-PC averages and maxima |
-| GET | `/analytics/environment`, `/analytics/energy`, `/analytics/telemetry-validation` | 501 until phase 9 |
+| GET | `/analytics/telemetry-validation?computer_id=PC01&from=&to=` | Measured (meter) vs estimated (from CPU usage) power: MAE, RMSE, MAPE, accuracy, per workload level and per minute. `status: "insufficient_data"` with `problems` until 30 matched minutes with varied CPU load exist |
+| GET | `/analytics/environment`, `/analytics/energy` | 501 until phase 9 |
 | GET | `/backups`, `/backups/history` | Backup history |
 | POST | `/backups/run` | 501 until phase 9 |
 | GET / PUT | `/settings/thresholds` | Alert thresholds; PUT takes a partial object |

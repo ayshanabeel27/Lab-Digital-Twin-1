@@ -163,6 +163,35 @@ with 1 if any sensor is not `ok`.
 | `sudo systemctl stop` the backend for 2 min | readings arrive afterwards, with no gap |
 | Reboot the Pi with no network | readings start only after the clock syncs |
 
+## Connect the meter to PC01 and measure the accuracy
+
+The backend compares the meter's power with the power estimated from PC01's
+CPU usage and shows MAE, RMSE, MAPE and accuracy on the dashboard's Energy
+page. This measures how good the estimate is; it does not check the CPU, RAM
+or temperature readings.
+
+1. Have the electrician do the mains side (above). Only PC01's system unit
+   should be on the metered socket: a monitor adds power that CPU usage cannot
+   explain and lowers the accuracy.
+2. With the Pi off, connect the four TTL wires (table above). If the DHT22
+   already uses pin 17, the meter's `VCC` needs a 3.3 V splitter from the same
+   pin. Never use pins 2 or 4 (5 V).
+3. Turn the UART on (Pi setup, steps 2 and 3), then stop the collector so it
+   does not hold the port, and run `probe`:
+   ```bash
+   sudo systemctl stop labtwin-collector
+   cd /opt/labtwin-collector
+   sudo -u labtwin venv/bin/python -m collector probe --port /dev/serial0
+   ```
+   Continue only if it shows about 230 V and 50 Hz.
+4. In `/etc/labtwin-collector/config.json` set `"enabled": true` for `METER01`
+   (and `"address": 248` if only 0xF8 answered), then
+   `sudo systemctl start labtwin-collector`.
+5. With PC01's monitoring agent running, do four workloads of 15 minutes each:
+   idle, normal use (documents, browsing), medium load and high CPU load. Keep
+   at least 30 minutes of data in total, with CPU usage varying by 20 points or more.
+6. Open the Energy page and pick "3 hours".
+
 ## Development and tests
 
 ```bash
