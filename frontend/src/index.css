@@ -269,3 +269,21 @@ button { font: inherit; }
 .recipient-form { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .recipient-form .field { flex: 1 1 240px; }
 .note-ok { background: var(--ok-bg, #e7f6ec); color: #1d5e34; margin: 8px 0 0; }
+
+/* ============ Environment page / time-series charts ============ */
+:root { --series-1: #257de0; }
+.env-toolbar { margin-bottom: 16px; }
+.env-toolbar .btn { margin-left: auto; }
+.env-cards { margin-bottom: 16px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.env-charts { display: grid; gap: 16px; }
+.ts-chart { position: relative; width: 100%; }
+.ts-chart svg { display: block; cursor: crosshair; }
+.ts-grid { stroke: var(--border); stroke-width: 1; }
+.ts-axis { fill: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.ts-ref { stroke: var(--text-2); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.ts-ref-label { fill: var(--text-2); font-size: 11px; font-weight: 500; }
+.ts-crosshair { stroke: var(--text-3); stroke-width: 1; }
+.ts-tooltip { position: absolute; top: 4px; transform: translateX(-50%); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); box-shadow: 0 4px 12px rgba(16, 24, 40, 0.12); padding: 6px 10px; font-size: 12.5px; pointer-events: none; white-space: nowrap; }
+.ts-tooltip-time { color: var(--text-2); margin-bottom: 2px; }
+.ts-tooltip-row { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.ts-key { display: inline-block; width: 12px; height: 2px; border-radius: 1px; }

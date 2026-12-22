@@ -1,6 +1,6 @@
 """DHT22 and PZEM readings posted by the Raspberry Pi collectors (sensor key)."""
 from flask import Blueprint, current_app, jsonify, request
-from sqlalchemy import select
+from sqlalchemy import func, literal_column, select
 from sqlalchemy.dialects.postgresql import insert
 
 from ..auth import admin_required, device_required, require_json
@@ -63,13 +63,44 @@ def latest_environment():
 @bp.get("/environment/history")
 @admin_required
 def environment_history():
+    """Raw readings, or with ?bucket_minutes=N (1-1440) averages per N-minute
+    bucket with each bucket's min and max, for longer ranges. Buckets with no
+    readings are absent, so gaps (Pi switched off) stay visible."""
     since, until = parse_range(request.args, default_hours=24)
+    t = get_thresholds()
+    meta = {"from": iso(since), "to": iso(until), "ambient_temp_warning_c": t["ambient_temp_warning_c"]}
+    if "bucket_minutes" not in request.args:
+        rows = db.session.execute(
+            select(EnvironmentalReading)
+            .where(EnvironmentalReading.timestamp >= since, EnvironmentalReading.timestamp < until)
+            .order_by(EnvironmentalReading.timestamp).limit(5000)
+        ).scalars().all()
+        return jsonify({**meta, "bucket_minutes": None, "readings": [_env_json(r) for r in rows]})
+    try:
+        minutes = int(request.args["bucket_minutes"])
+    except ValueError:
+        raise ApiError(400, "bad_request", "'bucket_minutes' must be an integer.") from None
+    if not 1 <= minutes <= 1440:
+        raise ApiError(400, "bad_request", "'bucket_minutes' must be between 1 and 1440.")
+    R = EnvironmentalReading
+    bucket = func.date_bin(literal_column(f"interval '{minutes} minutes'"), R.timestamp,
+                           literal_column("timestamp with time zone '2000-01-01 00:00:00+00'")).label("bucket")
     rows = db.session.execute(
-        select(EnvironmentalReading)
-        .where(EnvironmentalReading.timestamp >= since, EnvironmentalReading.timestamp < until)
-        .order_by(EnvironmentalReading.timestamp).limit(5000)
-    ).scalars().all()
-    return jsonify({"from": iso(since), "to": iso(until), "readings": [_env_json(r) for r in rows]})
+        select(bucket, func.avg(R.ambient_temperature), func.min(R.ambient_temperature),
+               func.max(R.ambient_temperature), func.avg(R.humidity), func.min(R.humidity),
+               func.max(R.humidity), func.count())
+        .where(R.timestamp >= since, R.timestamp < until)
+        .group_by(bucket).order_by(bucket)
+    ).all()
+
+    def r1(v):
+        return None if v is None else round(float(v), 2)
+
+    readings = [{"timestamp": iso(b), "ambient_temperature": r1(ta), "temperature_min": r1(tmin),
+                 "temperature_max": r1(tmax), "humidity": r1(ha), "humidity_min": r1(hmin),
+                 "humidity_max": r1(hmax), "count": n, "source": "measured"}
+                for b, ta, tmin, tmax, ha, hmin, hmax, n in rows]
+    return jsonify({**meta, "bucket_minutes": minutes, "readings": readings})
 
 
 ENERGY_FIELDS = ("voltage", "current", "active_power", "energy_kwh", "frequency", "power_factor", "data_quality_status")

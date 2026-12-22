@@ -114,3 +114,28 @@ export function demoAlerts(now = Date.now()) {
     },
   ];
 }
+
+/**
+ * Demo-mode DHT22 history, only so the Environment page can be tried without
+ * the Pi. It is labelled "Demo data" on the page. The Pi is "off" from 18:00
+ * to 09:00, as in the lab, so the charts show gaps the way real data does.
+ */
+export function demoEnvironmentHistory(fromMs, toMs, bucketMinutes) {
+  const stepMs = (bucketMinutes || 0.5) * 60000;
+  const readings = [];
+  for (let t = Math.ceil(fromMs / stepMs) * stepMs; t < toMs; t += stepMs) {
+    const d = new Date(t);
+    const hour = d.getHours() + d.getMinutes() / 60;
+    if (hour < 9 || hour >= 18) continue;
+    const day = Math.floor(t / 86400000);
+    const occupancy = Math.sin(((hour - 9) / 9) * Math.PI); // 0 at 9:00 and 18:00, peak midday
+    const wobble = Math.sin(t / 900000 + day) * 0.3;
+    const temp = 24 + (day % 3) * 0.4 + occupancy * 3.2 + wobble;
+    const hum = 58 - occupancy * 9 + Math.cos(t / 1300000) * 1.5;
+    const r = (v) => Math.round(v * 10) / 10;
+    const row = { timestamp: new Date(t).toISOString(), ambient_temperature: r(temp), humidity: r(hum), source: "demo" };
+    if (bucketMinutes) Object.assign(row, { temperature_min: r(temp - 0.4), temperature_max: r(temp + 0.4), humidity_min: r(hum - 1), humidity_max: r(hum + 1) });
+    readings.push(row);
+  }
+  return { readings, bucket_minutes: bucketMinutes || null, ambient_temp_warning_c: 30, source: "demo" };
+}

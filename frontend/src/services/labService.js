@@ -4,7 +4,7 @@
  * the clearly labelled demonstration data.
  */
 import { IS_DEMO, apiRequest } from "./api";
-import { demoAlerts, demoComputers } from "./demoData";
+import { demoAlerts, demoComputers, demoEnvironmentHistory } from "./demoData";
 
 export async function fetchComputers({ signal } = {}) {
   if (IS_DEMO) return demoComputers();
@@ -55,4 +55,12 @@ export async function saveAlertEmailRecipients(recipients) {
 
 export async function sendTestAlertEmail() {
   return apiRequest("/settings/alert-emails/test", { method: "POST" });
+}
+
+/** DHT22 history for a time range; bucketMinutes averages longer ranges on the server. */
+export async function fetchEnvironmentHistory({ from, to, bucketMinutes, signal } = {}) {
+  if (IS_DEMO) return demoEnvironmentHistory(+from, +to, bucketMinutes);
+  const q = new URLSearchParams({ from: from.toISOString(), to: to.toISOString() });
+  if (bucketMinutes) q.set("bucket_minutes", String(bucketMinutes));
+  return apiRequest(`/environment/history?${q}`, { signal });
 }

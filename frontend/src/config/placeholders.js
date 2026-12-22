@@ -7,13 +7,6 @@ export const PLACEHOLDERS = {
     needs: "Needs stored telemetry from the Windows agents (phase 4) and the history API (phase 3).",
     planned: ["CPU, RAM and temperature over time", "Disk and network I/O rates", "PC comparison", "Telemetry availability and data quality"],
   },
-  "/environment": {
-    title: "Environmental Monitoring",
-    description: "Ambient temperature and humidity from the DHT22 on the Raspberry Pi.",
-    phase: 5,
-    needs: "Needs the DHT22 to be wired to the Raspberry Pi and its collection service running.",
-    planned: ["Ambient temperature and humidity history", "CPU temperature minus ambient temperature per PC", "Correlation charts (correlation, not causation)"],
-  },
   "/energy": {
     title: "Energy Monitoring",
     description: "Measured power for PC01 and PC02 from the two PZEM-004T meters.",
