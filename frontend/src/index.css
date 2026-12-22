@@ -311,6 +311,36 @@ button { font: inherit; }
 .ai-table td.ai-reason { white-space: normal; min-width: 260px; }
 .ai-detail .kv { margin-bottom: 10px; }
 
+/* ============ Telemetry analytics ============ */
+.panel-sub { margin: -4px 0 12px; }
+.segmented-sm button { padding: 4px 10px; font-size: 12.5px; }
+.bars { display: flex; flex-direction: column; gap: 2px; }
+.bar-row { display: grid; grid-template-columns: 52px 1fr 150px; align-items: center; gap: 10px; background: none; border: 0; padding: 3px 4px; border-radius: var(--radius-sm); cursor: pointer; text-align: left; font: inherit; color: inherit; }
+.bar-row:hover { background: var(--surface-2); }
+.bar-row.is-selected { background: var(--accent-soft); }
+.bar-label { font-weight: 600; font-size: 13px; }
+.bar-track { position: relative; height: 14px; }
+.bar-fill { position: absolute; left: 0; top: 2px; bottom: 2px; background: #9aa5b4; border-radius: 0 4px 4px 0; }
+.bar-row.is-selected .bar-fill { background: var(--series-1); }
+.bar-peak { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text-2); border-radius: 1px; }
+.bar-limit { position: absolute; top: -3px; bottom: -3px; border-left: 1.5px dashed var(--text-3); }
+.bar-value { font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bars-key { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; padding-left: 66px; }
+.bars-key > span { display: inline-flex; align-items: center; gap: 6px; }
+.key-bar { display: inline-block; width: 14px; height: 10px; background: #9aa5b4; border-radius: 2px; }
+.key-peak { display: inline-block; width: 2px; height: 12px; background: var(--text-2); }
+.key-limit { display: inline-block; height: 12px; border-left: 1.5px dashed var(--text-3); }
+.heatmap-grid { display: flex; flex-direction: column; gap: 2px; overflow-x: auto; }
+.heatmap-row { display: grid; grid-template-columns: 52px repeat(24, minmax(14px, 1fr)); gap: 2px; align-items: center; }
+.heatmap-label { background: none; border: 0; padding: 0 4px; text-align: left; font: inherit; font-size: 12.5px; font-weight: 600; color: inherit; cursor: pointer; }
+.heatmap-row.is-selected .heatmap-label { color: var(--accent); }
+.heatmap-hour { font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.heatmap-cell { height: 18px; border-radius: 3px; }
+.heatmap-cell:hover { outline: 2px solid var(--text); outline-offset: -1px; }
+.heatmap-foot { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
+.heatmap-legend { display: inline-flex; align-items: center; gap: 8px; }
+.heatmap-ramp { display: inline-block; width: 120px; height: 10px; border-radius: 3px; background: linear-gradient(to right, rgba(37, 125, 224, 0.15), rgba(37, 125, 224, 1)); }
+
 /* Energy page */
 .energy-source { margin-top: 10px; }
 .energy-accuracy { display: flex; flex-direction: column; gap: 14px; --series-1: #257de0; --series-2: #f47230; }

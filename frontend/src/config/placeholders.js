@@ -1,12 +1,5 @@
 /* Content for sections whose backend arrives in a later phase. */
 export const PLACEHOLDERS = {
-  "/telemetry": {
-    title: "Telemetry Analytics",
-    description: "CPU, RAM, disk, network and temperature history per computer.",
-    phase: 6,
-    needs: "Needs stored telemetry from the Windows agents (phase 4) and the history API (phase 3).",
-    planned: ["CPU, RAM and temperature over time", "Disk and network I/O rates", "PC comparison", "Telemetry availability and data quality"],
-  },
   "/simulation": {
     title: "Simulation and What-if Analysis",
     description: "Run hypothetical scenarios without touching real data.",

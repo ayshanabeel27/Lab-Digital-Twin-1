@@ -29,9 +29,9 @@ def create_app(config_class=Config):
         CORS(app, resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}}, supports_credentials=True)
     register_error_handlers(app)
 
-    from .routes import agents, auth, computers, dashboard, sensors
+    from .routes import agents, analytics, auth, computers, dashboard, sensors
 
-    for module in (auth, computers, agents, sensors, dashboard):
+    for module in (auth, computers, agents, sensors, dashboard, analytics):
         app.register_blueprint(module.bp)
 
     @app.get("/api/health")

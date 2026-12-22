@@ -17,7 +17,7 @@ export const NAV_GROUPS = [
   {
     title: "Analyse",
     items: [
-      { path: "/telemetry", label: "Telemetry Analytics", icon: "chart", phase: 6 },
+      { path: "/telemetry", label: "Telemetry Analytics", icon: "chart" },
       { path: "/environment", label: "Environment", icon: "thermo" },
       { path: "/energy", label: "Energy", icon: "bolt" },
       { path: "/predictions", label: "AI Health Risk", icon: "spark" },
