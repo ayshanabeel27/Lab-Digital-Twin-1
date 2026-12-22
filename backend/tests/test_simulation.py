@@ -32,10 +32,10 @@ def test_full_load_raises_temperature_and_risk(app, admin):
     res = r.json["simulation_results"]
     assert r.json["simulated"] is True and res["simulated"] is True
     model = res["temperature_model"]
-    assert model["source"] == "own_history" and abs(model["slope_c_per_pct"] - 0.4) < 0.01
+    assert model["source"] == "own_history" and model["coef"] > 0 and model["cpu_range_seen"] == [5.0, 44.0]
     base, sim = res["baseline"], res["scenario"]
     assert sim["values"]["cpu_pct"] == 100.0
-    assert sim["values"]["cpu_temperature"] > base["values"]["cpu_temperature"] + 15
+    assert sim["values"]["cpu_temperature"] > base["values"]["cpu_temperature"] + 5
     assert sim["risk_score"] > base["risk_score"]
     assert any("never seen above" in w for w in res["warnings"])  # never above ~44 % CPU
     # Stored only as a simulation run; nothing written to telemetry or predictions.

@@ -7,6 +7,7 @@ the room change. The simulated readings are scored by the same engine as the
 live AI page, against the PC's real history and the other PCs, and the run is
 stored only in simulation_runs. Nothing is written to telemetry or predictions.
 """
+import math
 from datetime import timedelta
 from statistics import median
 
@@ -20,68 +21,88 @@ from .predictions import HISTORY_DAYS, RECENT_MIN, _rows
 from .settings import get_thresholds
 
 MIN_FIT_ROWS = 30
-MIN_CPU_STDEV = 4.0  # CPU % must vary at least this much (standard deviation) to trust a slope
+# CPU load must vary enough (standard deviation of ln(1 + CPU %)) to trust a fit.
+MIN_SPREAD = 0.4
 ROOM_TO_CPU = 1.0  # assumption: +1 °C in the room ≈ +1 °C at the CPU
-# Beyond the CPU load a PC was ever seen at, the fitted slope is not trusted
-# (at low load temperatures jump quickly, then level off as the fans speed up),
-# so a typical desktop value is used for the rest of the way.
-TYPICAL_SLOPE = 0.3  # °C per % CPU
 THROTTLE_C = 100.0  # desktop CPUs throttle at roughly 95-105 °C
+# Used when there is not enough data at all: ~+40 °C from 1 % to 100 % CPU.
+ASSUMED_COEF = 9.0
 
 
-def _fit(rows, min_stdev=MIN_CPU_STDEV):
-    """Least-squares slope of CPU temperature on CPU %. Returns (slope, intercept, r2, n, cpu_lo, cpu_hi) or None."""
-    pts = [(r["cpu_pct"], r["cpu_temperature"]) for r in rows
+def _x(cpu):
+    """CPU temperature rises steeply at low load (turbo boost) and levels off as
+    the fans speed up, which a straight line gets badly wrong once extrapolated.
+    The lab data fits temp = a + b * ln(1 + CPU %) much better, so that is used."""
+    return math.log1p(max(cpu, 0.0))
+
+
+def _fit(rows, min_spread=MIN_SPREAD):
+    """Least squares of CPU temperature on ln(1 + CPU %).
+    Returns (coef, intercept, r2, n, cpu_lo, cpu_hi) or None."""
+    pts = [(_x(r["cpu_pct"]), r["cpu_temperature"], r["cpu_pct"]) for r in rows
            if r.get("cpu_pct") is not None and r.get("cpu_temperature") is not None]
     if len(pts) < MIN_FIT_ROWS:
         return None
-    xs = sorted(p[0] for p in pts)
     n = len(pts)
-    mx = sum(xs) / n
+    mx = sum(p[0] for p in pts) / n
     my = sum(p[1] for p in pts) / n
     sxx = sum((p[0] - mx) ** 2 for p in pts)
-    if (sxx / n) ** 0.5 < min_stdev:
+    if (sxx / n) ** 0.5 < min_spread:
         return None
-    sxy = sum((p[0] - mx) * (p[1] - my) for p in pts)
-    slope = sxy / sxx
+    coef = sum((p[0] - mx) * (p[1] - my) for p in pts) / sxx
     ss_tot = sum((p[1] - my) ** 2 for p in pts)
-    ss_res = sum((p[1] - (my + slope * (p[0] - mx))) ** 2 for p in pts)
-    return slope, my - slope * mx, (1 - ss_res / ss_tot) if ss_tot else 0.0, n, xs[0], xs[-1]
+    ss_res = sum((p[1] - (my + coef * (p[0] - mx))) ** 2 for p in pts)
+    cpus = [p[2] for p in pts]
+    return coef, my - coef * mx, (1 - ss_res / ss_tot) if ss_tot else 0.0, n, min(cpus), max(cpus)
 
 
 def _lab_fit(since, until):
-    """Pooled slope across all PCs, each centred on its own means (so a hot PC doesn't skew it)."""
+    """Pooled fit across all PCs, each centred on its own means (so a hot PC doesn't skew it)."""
     pcs = db.session.execute(select(Computer.id)).scalars().all()
-    centred, raw = [], []
+    pts, raw = [], []
     for pk in pcs:
         rows = [r for r in _rows(pk, since, until) if r["cpu_pct"] is not None and r["cpu_temperature"] is not None]
         if len(rows) < 10:
             continue
-        mx = sum(r["cpu_pct"] for r in rows) / len(rows)
+        mx = sum(_x(r["cpu_pct"]) for r in rows) / len(rows)
         my = sum(r["cpu_temperature"] for r in rows) / len(rows)
-        centred += [{"cpu_pct": r["cpu_pct"] - mx + 50, "cpu_temperature": r["cpu_temperature"] - my + 50} for r in rows]
+        pts += [(_x(r["cpu_pct"]) - mx, r["cpu_temperature"] - my) for r in rows]
         raw += [r["cpu_pct"] for r in rows]
-    fit = _fit(centred, min_stdev=MIN_CPU_STDEV / 2)
-    return (*fit[:4], min(raw), max(raw)) if fit else None
+    if len(pts) < MIN_FIT_ROWS:
+        return None
+    sxx = sum(x * x for x, _ in pts)
+    if (sxx / len(pts)) ** 0.5 < MIN_SPREAD / 2:
+        return None
+    coef = sum(x * y for x, y in pts) / sxx
+    ss_tot = sum(y * y for _, y in pts)
+    ss_res = sum((y - coef * x) ** 2 for x, y in pts)
+    return coef, None, (1 - ss_res / ss_tot) if ss_tot else 0.0, len(pts), min(raw), max(raw)
+
+
+def _rise(coef, lo, hi):
+    return coef * (_x(hi) - _x(lo))
 
 
 def temperature_model(pc, since, until, history):
     own = _fit(history)
     if own and own[0] > 0:
-        slope, _, r2, n, lo, hi = own
-        return {"source": "own_history", "slope_c_per_pct": round(slope, 3), "r2": round(r2, 2), "rows": n,
+        coef, _, r2, n, lo, hi = own
+        return {"source": "own_history", "coef": round(coef, 3), "r2": round(r2, 2), "rows": n,
                 "cpu_range_seen": [round(lo, 1), round(hi, 1)],
-                "text": f"Fitted on {n} minutes of {pc.computer_id}'s own data: between {lo:.0f} % and {hi:.0f} % CPU it ran "
-                        f"about {slope * 10:.1f} °C hotter for every 10 % more CPU."}
+                "text": f"Fitted on {n} minutes of {pc.computer_id}'s own data (CPU {lo:.0f}–{hi:.0f} %). Temperature rises fast "
+                        f"at low load and then levels off: about {_rise(coef, 1, 10):.0f} °C from 1 % to 10 % CPU, but only "
+                        f"about {_rise(coef, 50, 100):.0f} °C more from 50 % to 100 %."}
     lab = _lab_fit(since, until)
     if lab and lab[0] > 0:
-        slope, _, r2, n, lo, hi = lab
-        return {"source": "lab_average", "slope_c_per_pct": round(slope, 3), "r2": round(r2, 2), "rows": n,
+        coef, _, r2, n, lo, hi = lab
+        return {"source": "lab_average", "coef": round(coef, 3), "r2": round(r2, 2), "rows": n,
                 "cpu_range_seen": [round(lo, 1), round(hi, 1)],
-                "text": f"{pc.computer_id} has too little varied data, so the lab-wide pattern is used ({n} minutes, all PCs): "
-                        f"between {lo:.0f} % and {hi:.0f} % CPU the PCs ran about {slope * 10:.1f} °C hotter for every 10 % more CPU."}
-    return {"source": "assumed", "slope_c_per_pct": 0.3, "r2": None, "rows": 0, "cpu_range_seen": None,
-            "text": "Not enough temperature data to learn from, so a typical desktop value is assumed: about 3 °C more for every 10 % more CPU."}
+                "text": f"{pc.computer_id} has too little varied data, so the lab-wide pattern is used ({n} minutes from all PCs, "
+                        f"CPU {lo:.0f}–{hi:.0f} %): about {_rise(coef, 1, 10):.0f} °C hotter from 1 % to 10 % CPU, levelling off to "
+                        f"about {_rise(coef, 50, 100):.0f} °C more from 50 % to 100 %."}
+    return {"source": "assumed", "coef": ASSUMED_COEF, "r2": None, "rows": 0, "cpu_range_seen": None,
+            "text": f"Not enough temperature data to learn from, so a typical desktop is assumed: about "
+                    f"{_rise(ASSUMED_COEF, 1, 100):.0f} °C hotter at 100 % CPU than at idle."}
 
 
 def _median(rows, key):
@@ -124,15 +145,11 @@ def run_simulation(computer_id, params, admin_id=None, scenario_name="custom"):
         seen = model.get("cpu_range_seen")
         delta = 0.0
         if target_cpu is not None and base_cpu is not None:
-            top = seen[1] if seen else 100.0
-            inside = min(target_cpu, max(top, base_cpu)) - base_cpu
-            beyond = max(0.0, target_cpu - max(top, base_cpu))
-            delta = model["slope_c_per_pct"] * inside + TYPICAL_SLOPE * beyond
-            if beyond > 5:
+            delta = _rise(model["coef"], base_cpu, target_cpu)
+            if seen and target_cpu > seen[1] + 5:
                 who = f"{computer_id} was never" if model["source"] == "own_history" else "No lab PC was ever"
-                warnings.append(f"{who} seen above {top:.0f} % CPU. Up to there the temperature follows the "
-                                f"measured pattern; above it a typical desktop rate ({TYPICAL_SLOPE * 10:.0f} °C per 10 %) "
-                                "is assumed, so treat the result as a rough estimate.")
+                warnings.append(f"{who} seen above {seen[1]:.0f} % CPU, so the temperature at {target_cpu:.0f} % "
+                                "carries the measured pattern beyond the data. Treat it as a rough estimate.")
         raw_temp = base_temp + delta + ROOM_TO_CPU * room
         sim_temp = max(0.0, min(THROTTLE_C, raw_temp))
         if raw_temp > THROTTLE_C:
