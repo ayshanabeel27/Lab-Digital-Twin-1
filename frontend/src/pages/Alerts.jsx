@@ -2,6 +2,7 @@ import { useState } from "react";
 import PageHeader from "../components/common/PageHeader";
 import StatusPill from "../components/common/StatusPill";
 import EmptyState from "../components/common/EmptyState";
+import EmailAlertSettings from "../components/EmailAlertSettings";
 import { useLabData } from "../hooks/useLabData";
 import { formatAge, formatTime } from "../utils/status";
 import { acknowledgeAlert } from "../services/labService";
@@ -36,6 +37,7 @@ function Alerts() {
           ))}
         </div>
       </div>
+      <EmailAlertSettings isDemo={isDemo} />
       {ackError && <p className="note note-error" role="alert">{ackError}</p>}
       <section className="panel">
         {rows.length === 0 ? (

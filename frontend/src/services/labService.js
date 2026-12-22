@@ -44,3 +44,15 @@ export async function acknowledgeAlert(alertId) {
   if (IS_DEMO) throw new Error("Acknowledging needs the backend.");
   return apiRequest(`/alerts/${alertId}/acknowledge`, { method: "POST" });
 }
+
+export async function fetchAlertEmailSettings() {
+  return apiRequest("/settings/alert-emails");
+}
+
+export async function saveAlertEmailRecipients(recipients) {
+  return apiRequest("/settings/alert-emails", { method: "PUT", body: { recipients } });
+}
+
+export async function sendTestAlertEmail() {
+  return apiRequest("/settings/alert-emails/test", { method: "POST" });
+}

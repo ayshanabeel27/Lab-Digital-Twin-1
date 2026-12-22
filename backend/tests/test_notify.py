@@ -111,3 +111,33 @@ def test_cli_commands(app):
     assert r.exit_code != 0 and "SMTP_HOST" in r.output
     r = runner.invoke(args=["clear-simulated-alerts"])
     assert "Deleted 1" in r.output
+
+
+def test_recipients_from_dashboard_override_env(app, admin):
+    _mail_on(app)
+    r = admin.get("/api/settings/alert-emails").get_json()
+    assert r["recipients"] == ["admin@example.test"] and r["smtp_configured"] is True
+    r = admin.put("/api/settings/alert-emails",
+                  json={"recipients": [" a@x.org ", "b@y.org", "A@x.org", ""]})
+    assert r.status_code == 200 and r.get_json()["recipients"] == ["a@x.org", "b@y.org"]
+    alert_svc.raise_alert(_pc().id, "disk_nearly_full", "critical", "Disk 98% full.")
+    db.session.commit()
+    sent = []
+    send_pending_alert_emails(sender=sent.append)
+    assert sent[0]["To"] == "a@x.org, b@y.org"
+    # An empty list turns e-mails off.
+    admin.put("/api/settings/alert-emails", json={"recipients": []})
+    alert_svc.raise_alert(_pc().id, "high_ram", "critical", "RAM 98%.")
+    db.session.commit()
+    assert send_pending_alert_emails(sender=sent.append) == 0
+
+
+def test_recipients_validation_and_auth(app, client, admin):
+    r = admin.put("/api/settings/alert-emails", json={"recipients": ["not-an-email"]})
+    assert r.status_code == 422
+    r = admin.put("/api/settings/alert-emails", json={"recipients": "a@x.org"})
+    assert r.status_code == 422
+    r = admin.post("/api/settings/alert-emails/test")
+    assert r.status_code == 409
+    anon = app.test_client()
+    assert anon.get("/api/settings/alert-emails").status_code == 401

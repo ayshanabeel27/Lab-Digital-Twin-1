@@ -86,18 +86,13 @@ def register_cli(app):
 
     @app.cli.command("send-test-email")
     def send_test_email():
-        """Send one test e-mail to ALERT_EMAIL_TO to check the SMTP settings in .env."""
-        from email.message import EmailMessage
-
-        from .services.notify import email_configured, send_email
+        """Send one test e-mail to the alert recipients to check the SMTP settings in .env."""
+        from .services.notify import build_test_message, email_configured, send_email
 
         if not email_configured():
-            raise click.ClickException("Set SMTP_HOST, SMTP_USER, SMTP_PASSWORD and ALERT_EMAIL_TO in backend/.env first.")
-        msg = EmailMessage()
-        msg["Subject"] = "[Lab Twin] Test e-mail"
-        msg["From"] = app.config["SMTP_FROM"]
-        msg["To"] = ", ".join(app.config["ALERT_EMAIL_TO"])
-        msg.set_content("Alert e-mails from the Lab Digital Twin are working.\n\n-- Lab Digital Twin")
+            raise click.ClickException("Set SMTP_HOST, SMTP_USER and SMTP_PASSWORD in backend/.env, and add at least "
+                                       "one address (dashboard Alerts page, or ALERT_EMAIL_TO in .env).")
+        msg = build_test_message()
         try:
             send_email(msg)
         except Exception as e:  # show the reason plainly

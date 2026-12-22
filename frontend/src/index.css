@@ -260,3 +260,12 @@ button { font: inherit; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; padding: 8px 12px; }
 .btn-primary:hover:not(:disabled) { background: #1a5fd0; }
 .note-error { background: var(--bad-bg); color: #8f2417; margin: 0; }
+
+/* E-mail alert recipients (Alerts page) */
+.email-settings { margin-bottom: 16px; }
+.recipient-list { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.recipient-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 13px; }
+.recipient-list .btn-small { margin-top: 0; }
+.recipient-form { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.recipient-form .field { flex: 1 1 240px; }
+.note-ok { background: var(--ok-bg, #e7f6ec); color: #1d5e34; margin: 8px 0 0; }

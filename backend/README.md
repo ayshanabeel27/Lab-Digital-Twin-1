@@ -65,9 +65,12 @@ pytest -q
 ## Alert e-mails
 
 The jobs worker (`flask --app wsgi run-jobs`) e-mails every new warning or
-critical alert to `ALERT_EMAIL_TO`, once per alert (again if it escalates to
-critical). Set the `SMTP_*` and `ALERT_EMAIL_*` values in `.env` (see
-`.env.example`), restart `labtwin-jobs`, then check with:
+critical alert to the recipient list, once per alert (again if it escalates to
+critical). The mail account (`SMTP_*`) is set in `.env` (see `.env.example`).
+Who receives the alerts is managed on the dashboard's Alerts page ("E-mail
+alerts": add, remove, send a test); until a list is saved there,
+`ALERT_EMAIL_TO` from `.env` is used. Restart `labtwin-backend` and
+`labtwin-jobs` after editing `.env`, then check with:
 
 ```
 flask --app wsgi send-test-email

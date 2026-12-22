@@ -1,7 +1,8 @@
-"""E-mails new alerts to the addresses in ALERT_EMAIL_TO (run from the jobs
-worker). Each alert is sent once; one that escalates to critical is sent again.
-When the mail server cannot be reached the alerts stay pending and are tried on
-the next run. Nothing is sent unless SMTP_HOST and ALERT_EMAIL_TO are set."""
+"""E-mails new alerts to the recipient list (set on the dashboard, or
+ALERT_EMAIL_TO in .env until then), from the jobs worker. Each alert is sent
+once; one that escalates to critical is sent again. When the mail server cannot
+be reached the alerts stay pending and are tried on the next run. Nothing is
+sent unless SMTP_HOST is set and the list is not empty."""
 import smtplib
 import ssl
 from datetime import timedelta
@@ -14,14 +15,18 @@ from sqlalchemy import select
 from ..extensions import db
 from ..models import Alert
 from ..utils import utcnow
+from .settings import get_alert_recipients
 
 SEVERITY_RANK = {"info": 0, "warning": 1, "critical": 2}
 MAX_PER_RUN = 20
 
 
+def smtp_configured() -> bool:
+    return bool(current_app.config.get("SMTP_HOST"))
+
+
 def email_configured() -> bool:
-    cfg = current_app.config
-    return bool(cfg.get("SMTP_HOST") and cfg.get("ALERT_EMAIL_TO"))
+    return smtp_configured() and bool(get_alert_recipients())
 
 
 def _local(ts):
@@ -30,6 +35,21 @@ def _local(ts):
     except Exception:
         tz = ZoneInfo("UTC")
     return ts.astimezone(tz).strftime("%d %b %Y, %I:%M %p %Z")
+
+
+def _new_message(subject: str, body: str, recipients=None) -> EmailMessage:
+    cfg = current_app.config
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = cfg["SMTP_FROM"] or cfg["SMTP_USER"]
+    msg["To"] = ", ".join(recipients if recipients is not None else get_alert_recipients())
+    msg.set_content(body)
+    return msg
+
+
+def build_test_message() -> EmailMessage:
+    return _new_message("[Lab Twin] Test e-mail",
+                        "Alert e-mails from the Lab Digital Twin are working.\n\n-- Lab Digital Twin")
 
 
 def build_message(alert: Alert) -> EmailMessage:
@@ -55,12 +75,7 @@ def build_message(alert: Alert) -> EmailMessage:
     if cfg.get("DASHBOARD_URL"):
         lines += ["", f"Dashboard: {cfg['DASHBOARD_URL'].rstrip('/')}/alerts"]
     lines += ["", "-- Lab Digital Twin"]
-    msg = EmailMessage()
-    msg["Subject"] = subject
-    msg["From"] = cfg["SMTP_FROM"] or cfg["SMTP_USER"]
-    msg["To"] = ", ".join(cfg["ALERT_EMAIL_TO"])
-    msg.set_content("\n".join(lines))
-    return msg
+    return _new_message(subject, "\n".join(lines))
 
 
 def _connect():

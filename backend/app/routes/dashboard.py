@@ -1,5 +1,5 @@
 """Alerts, predictions, explanations, analytics, telemetry listing, settings."""
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 from sqlalchemy import func, select
 
 from ..auth import admin_required, require_json
@@ -7,7 +7,7 @@ from ..errors import ApiError, not_implemented
 from ..extensions import db
 from ..models import Alert, BackupHistory, Computer, Prediction, SimulationRun, Telemetry
 from ..services.computers import get_computer, serialize_computer
-from ..services.settings import get_thresholds, update_thresholds
+from ..services.settings import get_alert_recipients, get_thresholds, update_alert_recipients, update_thresholds
 from ..utils import iso, utcnow
 from .params import parse_limit, parse_range
 
@@ -242,3 +242,44 @@ def put_settings():
     if not isinstance(data, dict):
         raise ApiError(422, "validation_error", "Body must be an object of threshold values.")
     return jsonify({"thresholds": update_thresholds(data, g.admin.id)})
+
+
+def _email_settings_json():
+    from ..services.notify import smtp_configured
+
+    cfg = current_app.config
+    return {"recipients": get_alert_recipients(), "smtp_configured": smtp_configured(),
+            "sender": (cfg.get("SMTP_FROM") or cfg.get("SMTP_USER") or None) if smtp_configured() else None,
+            "min_severity": cfg.get("ALERT_EMAIL_MIN_SEVERITY", "warning")}
+
+
+@bp.get("/settings/alert-emails")
+@admin_required
+def get_alert_emails():
+    return jsonify(_email_settings_json())
+
+
+@bp.put("/settings/alert-emails")
+@admin_required
+def put_alert_emails():
+    data = require_json()
+    if not isinstance(data, dict):
+        raise ApiError(422, "validation_error", "Body must be an object with a recipients list.")
+    update_alert_recipients(data.get("recipients"), g.admin.id)
+    return jsonify(_email_settings_json())
+
+
+@bp.post("/settings/alert-emails/test")
+@admin_required
+def test_alert_email():
+    from ..services.notify import build_test_message, email_configured, send_email
+
+    if not email_configured():
+        raise ApiError(409, "not_configured",
+                       "E-mail is not set up: add SMTP settings to backend/.env and at least one address.")
+    try:
+        send_email(build_test_message())
+    except Exception as e:
+        current_app.logger.warning("Test e-mail failed: %s", e)
+        raise ApiError(502, "send_failed", f"Could not send the test e-mail: {e}")
+    return jsonify({"sent_to": get_alert_recipients()})
