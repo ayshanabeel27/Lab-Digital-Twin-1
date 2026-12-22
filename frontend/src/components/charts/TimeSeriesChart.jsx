@@ -132,7 +132,7 @@ function TimeSeriesChart({ points, from, to, unit, digits = 1, gapMs, reference,
         })}
         {runs.map((run) =>
           run.length === 1 ? (
-            <circle key={`p${+run[0].t}`} cx={x(run[0].t)} cy={y(run[0].v)} r="2.5" fill={color} />
+            <circle key={`p${+run[0].t}`} cx={x(run[0].t)} cy={y(run[0].v)} r="4" fill={color} />
           ) : (
             <path key={`l${+run[0].t}`} d={linePath(run)} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
           ),

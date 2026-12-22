@@ -10,6 +10,7 @@ import Occupancy from "./pages/Occupancy";
 import Alerts from "./pages/Alerts";
 import Environment from "./pages/Environment";
 import Predictions from "./pages/Predictions";
+import Telemetry from "./pages/Telemetry";
 import Login from "./pages/Login";
 import SectionPlaceholder from "./pages/SectionPlaceholder";
 import { PLACEHOLDERS } from "./config/placeholders";
@@ -26,6 +27,7 @@ function AppRoutes() {
           <Route path="occupancy" element={<Occupancy />} />
           <Route path="alerts" element={<Alerts />} />
           <Route path="environment" element={<Environment />} />
+          <Route path="telemetry" element={<Telemetry />} />
           <Route path="predictions" element={<Predictions />} />
           <Route path="explainability" element={<Predictions />} />
           {Object.entries(PLACEHOLDERS).map(([path, props]) => (
