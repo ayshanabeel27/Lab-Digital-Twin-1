@@ -3,7 +3,7 @@
  * data (source: "demo"), never anything presented as real lab readings.
  */
 import { IS_DEMO, apiRequest } from "./api";
-import { demoEvents, demoReport, demoTelemetrySeries, demoUsage } from "./demoAnalytics";
+import { demoEvents, demoReport, demoSimulation, demoTelemetrySeries, demoUsage } from "./demoAnalytics";
 import { demoAlerts } from "./demoData";
 
 export async function fetchTelemetrySeries({ metric, from, to, bucketMinutes, signal } = {}) {
@@ -37,4 +37,18 @@ export async function fetchAlertHistory({ from, to, signal } = {}) {
   if (IS_DEMO) return { alerts: demoAlerts(to.getTime()).filter(inWindow), source: "demo" };
   const data = await apiRequest("/alerts?status=all&limit=1000", { signal });
   return { alerts: (data?.alerts ?? []).filter(inWindow) };
+}
+
+export async function runSimulation(body) {
+  if (IS_DEMO) return demoSimulation(body);
+  return apiRequest("/simulation/run", { method: "POST", body });
+}
+
+export async function fetchSimulationHistory({ signal } = {}) {
+  if (IS_DEMO) return { runs: [], source: "demo" };
+  return apiRequest("/simulation/history", { signal });
+}
+
+export async function fetchSimulationRun(id) {
+  return apiRequest(`/simulation/${id}`);
 }

@@ -22,7 +22,7 @@ export const NAV_GROUPS = [
       { path: "/energy", label: "Energy", icon: "bolt", phase: 5 },
       { path: "/predictions", label: "AI Health Risk", icon: "spark" },
       { path: "/explainability", label: "Explainable AI", icon: "info" },
-      { path: "/simulation", label: "Simulation", icon: "flask", phase: 8 },
+      { path: "/simulation", label: "Simulation", icon: "flask" },
       { path: "/reports", label: "Reports and History", icon: "doc" },
     ],
   },

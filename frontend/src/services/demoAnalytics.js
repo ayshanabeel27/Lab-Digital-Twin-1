@@ -137,3 +137,39 @@ export function demoEvents(from, to, computerId) {
   }
   return { events: events.sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, 500), source: "demo" };
 }
+
+/*
+ * Demo-mode what-if: a crude stand-in for the backend so the page can be
+ * tried without the Pi. It only applies the fixed limits, never the learnt
+ * patterns, and every result says it is demo data.
+ */
+export function demoSimulation({ computer_id: id, cpu_pct, ram_pct, disk_pct, room_temp_delta_c = 0, scenario_name }) {
+  const i = PCS.indexOf(id);
+  const base = { cpu_temperature: i === 8 ? 78 : 38 + i, cpu_pct: 6, ram_pct: 44, disk_pct: 55 + i * 2, process_count: 200 };
+  const sim = { ...base };
+  if (cpu_pct != null) sim.cpu_pct = cpu_pct;
+  if (ram_pct != null) sim.ram_pct = ram_pct;
+  if (disk_pct != null) sim.disk_pct = disk_pct;
+  sim.cpu_temperature = Math.min(100, base.cpu_temperature + 0.3 * (sim.cpu_pct - base.cpu_pct) + room_temp_delta_c);
+  const score = (v) => {
+    const f = [];
+    if (v.cpu_temperature >= 90) f.push({ feature: "cpu_temperature", kind: "limit", points: 60, text: `CPU temperature ${v.cpu_temperature.toFixed(0)} °C is at or above the critical limit (90 °C).` });
+    else if (v.cpu_temperature >= 80) f.push({ feature: "cpu_temperature", kind: "limit", points: 35, text: `CPU temperature ${v.cpu_temperature.toFixed(0)} °C is above the warning limit (80 °C).` });
+    if (v.disk_pct >= 97) f.push({ feature: "disk_pct", kind: "limit", points: 50, text: `Disk is ${v.disk_pct.toFixed(0)}% full (critical limit 97%).` });
+    else if (v.disk_pct >= 90) f.push({ feature: "disk_pct", kind: "limit", points: 30, text: `Disk is ${v.disk_pct.toFixed(0)}% full (warning limit 90%).` });
+    for (const [k, lim, name] of [["cpu_pct", 85, "CPU usage"], ["ram_pct", 90, "RAM usage"]])
+      if (v[k] >= lim) f.push({ feature: k, kind: "limit", points: 20, text: `${name} ${v[k].toFixed(0)}% over the last minutes (warning limit ${lim}%).` });
+    const s = Math.min(100, f.reduce((a, x) => a + x.points, 0));
+    return { risk_score: s, risk_level: s >= 60 ? "critical" : s >= 25 ? "warning" : "healthy", factors: f,
+      summary: f[0]?.text ?? "Behaving normally compared with its own history and the other PCs.",
+      recommended_action: f.length ? "Demo only: in the real lab this would suggest an action." : null,
+      values: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, +x.toFixed(1)])) };
+  };
+  const warnings = ["Demo mode: only the fixed alert limits are applied. Connect to the Pi for the real simulation."];
+  return {
+    id: null, simulated: true, source: "demo", scenario_name, created_at: new Date().toISOString(),
+    input_parameters: { computer_id: id, cpu_pct, ram_pct, disk_pct, room_temp_delta_c },
+    simulation_results: { simulated: true, baseline_time: new Date().toISOString(), baseline: score(base), scenario: score(sim), warnings,
+      temperature_model: { source: "assumed", slope_c_per_pct: 0.3, text: "Demo mode: about 3 °C more for every 10 % more CPU is assumed." } },
+  };
+}
