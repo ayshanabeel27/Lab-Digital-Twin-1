@@ -107,7 +107,26 @@ def explanation(computer_id):
 @bp.post("/simulation/run")
 @admin_required
 def run_simulation():
-    return not_implemented(8, "Simulation")
+    """Body: {"computer_id": "PC09", "scenario_name": "full_load", "cpu_pct": 100,
+    "ram_pct": null, "disk_pct": null, "room_temp_delta_c": 0}. Results are
+    stored only in simulation_runs and always marked simulated."""
+    from ..services.simulation import run_simulation as simulate
+
+    body = require_json()
+    if not isinstance(body.get("computer_id"), str):
+        raise ApiError(400, "bad_request", "'computer_id' is required.")
+    params = {}
+    for key, lo, hi in (("cpu_pct", 0, 100), ("ram_pct", 0, 100), ("disk_pct", 0, 100), ("room_temp_delta_c", -15, 15)):
+        v = body.get(key)
+        if v is None:
+            continue
+        if not isinstance(v, (int, float)) or isinstance(v, bool) or not lo <= v <= hi:
+            raise ApiError(400, "bad_request", f"'{key}' must be a number from {lo} to {hi}.")
+        params[key] = float(v)
+    if not params:
+        raise ApiError(400, "bad_request", "Change at least one of cpu_pct, ram_pct, disk_pct or room_temp_delta_c.")
+    run = simulate(body["computer_id"], params, admin_id=g.admin.id, scenario_name=str(body.get("scenario_name") or "custom"))
+    return jsonify(_sim_json(run)), 201
 
 
 @bp.get("/simulation/history")
@@ -115,6 +134,7 @@ def run_simulation():
 def simulation_history():
     rows = db.session.execute(select(SimulationRun).order_by(SimulationRun.created_at.desc()).limit(100)).scalars().all()
     return jsonify({"runs": [{"id": r.id, "created_at": iso(r.created_at), "scenario_name": r.scenario_name,
+                              "computer_id": (r.input_parameters or {}).get("computer_id"),
                               "model_version": r.model_version} for r in rows]})
 
 
@@ -124,9 +144,13 @@ def simulation_get(run_id):
     r = db.session.get(SimulationRun, run_id)
     if r is None:
         raise ApiError(404, "not_found", "Simulation run not found.")
-    return jsonify({"id": r.id, "created_at": iso(r.created_at), "scenario_name": r.scenario_name,
-                    "input_parameters": r.input_parameters, "simulation_results": r.simulation_results,
-                    "model_version": r.model_version, "simulated": True})
+    return jsonify(_sim_json(r))
+
+
+def _sim_json(r):
+    return {"id": r.id, "created_at": iso(r.created_at), "scenario_name": r.scenario_name,
+            "input_parameters": r.input_parameters, "simulation_results": r.simulation_results,
+            "model_version": r.model_version, "simulated": True}
 
 
 def _backup_json(b):

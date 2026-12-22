@@ -106,3 +106,44 @@ def test_events_history(app, admin):
     events = admin.get("/api/analytics/events?computer_id=PC01").get_json()["events"]
     assert [e["event_type"] for e in events] == ["lock", "logon"]  # newest first, state_change left out
     assert admin.get("/api/analytics/events?computer_id=PC02").get_json()["events"] == []
+
+
+def test_risk_history(app, admin):
+    from app.models import Prediction
+
+    pcs = {c.computer_id: c.id for c in db.session.query(Computer)}
+    now = utcnow()
+    for i, (score, level) in enumerate(((0.0, "healthy"), (32.3, "warning"))):
+        factors = [] if not score else [{"feature": "cpu_temperature", "kind": "peers", "points": 22.3, "text": "hot"},
+                                        {"feature": "cpu_temperature", "kind": "limit", "points": 10, "text": "near"}]
+        db.session.add(Prediction(computer_pk=pcs["PC09"], timestamp=now - timedelta(minutes=10 - 5 * i),
+                                  model_version="health-risk-1.0", risk_score=score, risk_level=level,
+                                  prediction_type="health_risk", prediction_horizon="current",
+                                  explanation={"factors": factors}, explanation_summary="s"))
+    db.session.commit()
+    pts = admin.get("/api/analytics/risk-history?computer_id=PC09").get_json()["points"]
+    assert [p["risk_level"] for p in pts] == ["healthy", "warning"]
+    assert pts[0]["top_factor"] is None and pts[1]["top_factor"]["kind"] == "peers"
+    assert admin.get("/api/analytics/risk-history").status_code == 400
+    assert admin.get("/api/analytics/risk-history?computer_id=PC99").status_code == 404
+
+
+def test_risk_drivers(app, admin):
+    from app.models import Prediction
+
+    pcs = {c.computer_id: c.id for c in db.session.query(Computer)}
+    now = utcnow()
+    for cid, score, level, factors in (
+            ("PC09", 32.0, "warning", [{"feature": "cpu_temperature", "kind": "peers", "points": 25.0},
+                                       {"feature": "cpu_temperature", "kind": "limit", "points": 7.0}]),
+            ("PC01", 0.0, "healthy", []), ("PC01", None, "unknown", [])):
+        db.session.add(Prediction(computer_pk=pcs[cid], timestamp=now - timedelta(minutes=5), model_version="v",
+                                  risk_score=score, risk_level=level, prediction_type="health_risk",
+                                  prediction_horizon="current", explanation={"factors": factors}))
+    db.session.commit()
+    d = admin.get("/api/analytics/risk-drivers").get_json()
+    assert d["assessed"] == 2 and d["levels"]["unknown"] == 1
+    assert [(x["kind"], x["share"]) for x in d["drivers"]] == [("peers", 0.781), ("limit", 0.219)]
+    by = {p["computer_id"]: p for p in d["by_pc"]}
+    assert by["PC09"]["top_driver"] == {"kind": "peers", "feature": "cpu_temperature"}
+    assert by["PC01"]["assessed"] == 1 and by["PC01"]["top_driver"] is None

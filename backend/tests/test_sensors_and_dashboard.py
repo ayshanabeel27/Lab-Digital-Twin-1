@@ -83,8 +83,7 @@ def test_overview_counts(client, admin, agent_headers):
 
 
 def test_not_yet_built_features_say_so(admin):
-    for method, path in (("post", "/api/simulation/run"),
-                         ("post", "/api/backups/run"), ("get", "/api/analytics/telemetry-validation")):
+    for method, path in (("post", "/api/backups/run"), ("get", "/api/analytics/telemetry-validation")):
         r = getattr(admin, method)(path)
         assert r.status_code == 501 and r.json["error"]["code"] == "not_implemented", path
     assert admin.get("/api/predictions").json == {"predictions": []}

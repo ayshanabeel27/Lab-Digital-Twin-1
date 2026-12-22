@@ -7,13 +7,6 @@ export const PLACEHOLDERS = {
     needs: "Needs the PZEM module revision and serial protocol confirmed before any collection code is written.",
     planned: ["Voltage, current, power, energy, frequency, power factor", "Measured vs estimated power with MAE, RMSE, MAPE", "Estimates for other PCs only if validated, and labelled as estimates"],
   },
-  "/simulation": {
-    title: "Simulation and What-if Analysis",
-    description: "Run hypothetical scenarios without touching real data.",
-    phase: 8,
-    needs: "Needs the prediction pipeline. Results will be stored only in simulation_runs and always labelled as simulated.",
-    planned: ["Pick a PC and scenario, adjust parameters", "Baseline vs simulated risk and explanations", "Reset to the original scenario"],
-  },
   "/backups": {
     title: "Backup Management",
     description: "PostgreSQL backups every 30 days, with verification. Administrator only.",

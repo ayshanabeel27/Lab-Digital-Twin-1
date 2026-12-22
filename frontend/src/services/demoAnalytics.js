@@ -137,3 +137,108 @@ export function demoEvents(from, to, computerId) {
   }
   return { events: events.sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, 500), source: "demo" };
 }
+
+/*
+ * Demo-mode what-if: a crude stand-in for the backend so the page can be
+ * tried without the Pi. It only applies the fixed limits, never the learnt
+ * patterns, and every result says it is demo data.
+ */
+export function demoSimulation({ computer_id: id, cpu_pct, ram_pct, disk_pct, room_temp_delta_c = 0, scenario_name }) {
+  const i = PCS.indexOf(id);
+  const base = { cpu_temperature: i === 8 ? 78 : 38 + i, cpu_pct: 6, ram_pct: 44, disk_pct: 55 + i * 2, process_count: 200 };
+  const sim = { ...base };
+  if (cpu_pct != null) sim.cpu_pct = cpu_pct;
+  if (ram_pct != null) sim.ram_pct = ram_pct;
+  if (disk_pct != null) sim.disk_pct = disk_pct;
+  sim.cpu_temperature = Math.min(100, base.cpu_temperature + 0.3 * (sim.cpu_pct - base.cpu_pct) + room_temp_delta_c);
+  const score = (v) => {
+    const f = [];
+    if (v.cpu_temperature >= 90) f.push({ feature: "cpu_temperature", kind: "limit", points: 60, text: `CPU temperature ${v.cpu_temperature.toFixed(0)} °C is at or above the critical limit (90 °C).` });
+    else if (v.cpu_temperature >= 80) f.push({ feature: "cpu_temperature", kind: "limit", points: 35, text: `CPU temperature ${v.cpu_temperature.toFixed(0)} °C is above the warning limit (80 °C).` });
+    if (v.disk_pct >= 97) f.push({ feature: "disk_pct", kind: "limit", points: 50, text: `Disk is ${v.disk_pct.toFixed(0)}% full (critical limit 97%).` });
+    else if (v.disk_pct >= 90) f.push({ feature: "disk_pct", kind: "limit", points: 30, text: `Disk is ${v.disk_pct.toFixed(0)}% full (warning limit 90%).` });
+    for (const [k, lim, name] of [["cpu_pct", 85, "CPU usage"], ["ram_pct", 90, "RAM usage"]])
+      if (v[k] >= lim) f.push({ feature: k, kind: "limit", points: 20, text: `${name} ${v[k].toFixed(0)}% over the last minutes (warning limit ${lim}%).` });
+    const s = Math.min(100, f.reduce((a, x) => a + x.points, 0));
+    return { risk_score: s, risk_level: s >= 60 ? "critical" : s >= 25 ? "warning" : "healthy", factors: f,
+      summary: f[0]?.text ?? "Behaving normally compared with its own history and the other PCs.",
+      recommended_action: f.length ? "Demo only: in the real lab this would suggest an action." : null,
+      values: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, +x.toFixed(1)])) };
+  };
+  const warnings = ["Demo mode: only the fixed alert limits are applied. Connect to the Pi for the real simulation."];
+  return {
+    id: null, simulated: true, source: "demo", scenario_name, created_at: new Date().toISOString(),
+    input_parameters: { computer_id: id, cpu_pct, ram_pct, disk_pct, room_temp_delta_c },
+    simulation_results: { simulated: true, baseline_time: new Date().toISOString(), baseline: score(base), scenario: score(sim), warnings,
+      temperature_model: { source: "assumed", slope_c_per_pct: 0.3, text: "Demo mode: about 3 °C more for every 10 % more CPU is assumed." } },
+  };
+}
+
+/* ---- Explainable AI (demo) ---------------------------------------------- */
+function demoRiskPoint(i, t) {
+  if (!isOn(i, t)) return null;
+  const temp = value("cpu_temperature", i, t);
+  const factors = [];
+  if (i === 8) {
+    factors.push({ feature: "cpu_temperature", kind: "peers", points: 25, text: `CPU temperature ${temp.toFixed(0)} °C is far above the other lab PCs (their median is 40 °C).` });
+    if (temp >= 80) factors.push({ feature: "cpu_temperature", kind: "limit", points: 35, text: `CPU temperature ${temp.toFixed(0)} °C is above the warning limit (80 °C).` });
+    else if (temp >= 70) factors.push({ feature: "cpu_temperature", kind: "limit", points: +(temp - 70).toFixed(1), text: `CPU temperature ${temp.toFixed(0)} °C is within 10 °C of the warning limit (80 °C).` });
+  } else if (seeded(i * 77 + Math.floor(t / 3600000)) > 0.85) {
+    factors.push({ feature: "ram_pct", kind: "own_history", points: 8, text: "RAM usage is unusually high for this PC (its usual is about 45%)." });
+  }
+  const score = Math.min(100, +factors.reduce((s, f) => s + f.points, 0).toFixed(1));
+  const level = score >= 60 ? "critical" : score >= 25 ? "warning" : "healthy";
+  return { risk_score: score, risk_level: level, factors };
+}
+
+function demoRiskTimes(from, to) {
+  const times = [];
+  for (let t = Math.ceil(from / 1800000) * 1800000; t < to; t += 1800000) times.push(t);
+  return times;
+}
+
+export function demoRiskHistory(computerId, from, to) {
+  const i = PCS.indexOf(computerId);
+  const points = demoRiskTimes(from, to).map((t) => {
+    const p = demoRiskPoint(i, t);
+    if (!p) return null;
+    return { timestamp: new Date(t).toISOString(), ...p, top_factor: p.factors[0] ?? null, summary: p.factors[0]?.text ?? "No unusual readings." };
+  }).filter(Boolean);
+  return { computer_id: computerId, points, source: "demo" };
+}
+
+export function demoRiskDrivers(from, to) {
+  const levels = { healthy: 0, warning: 0, critical: 0, unknown: 0 };
+  const drivers = {};
+  const byPc = PCS.map((id, i) => {
+    const scores = [];
+    const own = {};
+    let worst = "unknown";
+    const rank = { unknown: 0, healthy: 1, warning: 2, critical: 3 };
+    for (const t of demoRiskTimes(from, to)) {
+      const p = demoRiskPoint(i, t);
+      if (!p) continue;
+      levels[p.risk_level] += 1;
+      scores.push(p.risk_score);
+      if (rank[p.risk_level] > rank[worst]) worst = p.risk_level;
+      for (const f of p.factors) {
+        const k = `${f.kind}|${f.feature}`;
+        drivers[k] = drivers[k] ?? { kind: f.kind, feature: f.feature, points: 0, count: 0 };
+        drivers[k].points += f.points;
+        drivers[k].count += 1;
+        own[k] = (own[k] ?? 0) + f.points;
+      }
+    }
+    const top = Object.entries(own).sort((a, b) => b[1] - a[1])[0]?.[0];
+    return {
+      computer_id: id, assessed: scores.length, worst_level: worst,
+      avg_score: scores.length ? +(scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : null,
+      max_score: scores.length ? Math.max(...scores) : null,
+      top_driver: top ? { kind: top.split("|")[0], feature: top.split("|")[1] } : null,
+    };
+  });
+  const total = Object.values(drivers).reduce((s, d) => s + d.points, 0) || 1;
+  const list = Object.values(drivers).sort((a, b) => b.points - a.points)
+    .map((d) => ({ ...d, points: +d.points.toFixed(1), share: +(d.points / total).toFixed(3) }));
+  return { assessed: levels.healthy + levels.warning + levels.critical, levels, drivers: list, by_pc: byPc, source: "demo" };
+}
