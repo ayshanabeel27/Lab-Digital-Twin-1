@@ -56,13 +56,13 @@ def _pred_json(p, computer_id):
             "risk_score": p.risk_score, "risk_level": p.risk_level, "prediction_type": p.prediction_type,
             "prediction_horizon": p.prediction_horizon, "features_used": p.features_used,
             "explanation_summary": p.explanation_summary, "recommended_action": p.recommended_action,
-            "data_quality": p.data_quality}
+            "data_quality": p.data_quality, "explanation": p.explanation}
 
 
 @bp.get("/predictions")
 @admin_required
 def predictions():
-    """Latest prediction per computer (empty until the phase 7 pipeline runs)."""
+    """Latest health-risk assessment per computer (empty until the jobs worker has run)."""
     latest = (select(Prediction.computer_pk, func.max(Prediction.timestamp).label("ts"))
               .group_by(Prediction.computer_pk).subquery())
     rows = db.session.execute(
@@ -87,7 +87,9 @@ def predictions_for(computer_id):
 @bp.post("/predictions/run")
 @admin_required
 def run_predictions():
-    return not_implemented(7, "The prediction pipeline")
+    from ..services.predictions import run_predictions as run
+
+    return jsonify({"assessed": run()})
 
 
 @bp.get("/explanations/<computer_id>")

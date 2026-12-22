@@ -122,12 +122,15 @@ def register_cli(app):
     @click.option("--once", is_flag=True, help="Run each job once and exit.")
     @click.option("--interval", default=30, show_default=True, help="Seconds between runs.")
     def run_jobs(once, interval):
-        """Background worker: heartbeat watchdog, telemetry aggregation, raw purge, alert e-mails."""
+        """Background worker: heartbeat watchdog, telemetry aggregation, raw purge, alert e-mails,
+        health-risk assessments."""
         from .services.notify import send_pending_alert_emails
+        from .services.predictions import purge_old_predictions, run_predictions
         from .services.telemetry import aggregate_pending, purge_raw_samples
         from .services.watchdog import check_heartbeats
 
         last_purge = 0.0
+        last_predict = 0.0
         while True:
             try:
                 unreachable = check_heartbeats()
@@ -135,8 +138,12 @@ def register_cli(app):
                 purged = 0
                 if once or time.monotonic() - last_purge > 3600:
                     purged = purge_raw_samples()
+                    purge_old_predictions()
                     last_purge = time.monotonic()
                 emailed = send_pending_alert_emails()
+                if once or time.monotonic() - last_predict > 300:  # health-risk assessment every 5 min
+                    run_predictions()
+                    last_predict = time.monotonic()
                 if unreachable or windows or purged or emailed:
                     app.logger.info("jobs: %s newly unreachable, %s windows aggregated, %s raw samples purged, "
                                     "%s alert e-mail(s) sent", unreachable, windows, purged, emailed)
