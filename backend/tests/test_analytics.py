@@ -53,3 +53,56 @@ def test_usage_summary(app, admin):
 
 def test_analytics_needs_login(client):
     assert client.get("/api/analytics/usage").status_code == 401
+
+
+def _report_data(pcs, start):
+    from app.models import Alert, ComputerStatusEvent, EnvironmentalReading
+
+    _rows(pcs["PC01"], start, 60, cpu=20.0, temp=50.0)
+    _rows(pcs["PC02"], start, 30, cpu=10.0, temp=40.0)
+    for m in range(0, 60, 10):
+        db.session.add(EnvironmentalReading(sensor_id="DHT22_01", timestamp=start + timedelta(minutes=m),
+                                            ambient_temperature=24.0 + m / 10, humidity=55.0, data_quality_status="ok"))
+    db.session.add(EnvironmentalReading(sensor_id="DHT22_01", timestamp=start + timedelta(minutes=5),
+                                        data_quality_status="read_failed"))
+    db.session.add(Alert(computer_pk=pcs["PC09"], timestamp=start, alert_type="high_cpu_temperature",
+                         severity="critical", message="[Simulated] hot", details={"simulated": True}))
+    db.session.add(Alert(computer_pk=pcs["PC03"], timestamp=start, alert_type="high_ram", severity="warning",
+                         message="RAM"))
+    for i, kind in enumerate(("logon", "state_change", "lock")):
+        db.session.add(ComputerStatusEvent(computer_pk=pcs["PC01"], timestamp=start + timedelta(minutes=i),
+                                           event_type=kind, source="agent", session_status="logged_in"))
+    db.session.commit()
+
+
+def test_daily_report_and_csv(app, admin):
+    pcs = {c.computer_id: c.id for c in db.session.query(Computer)}
+    # 05:00 UTC = 10:30 in the lab, so everything falls on one local day.
+    start = (utcnow() - timedelta(days=1)).replace(hour=5, minute=0, second=0, microsecond=0)
+    _report_data(pcs, start)
+    rng = {"from": (start - timedelta(hours=1)).isoformat(), "to": (start + timedelta(hours=2)).isoformat()}
+    body = admin.get("/api/analytics/report", query_string=rng).get_json()
+    assert body["period"] == "day" and len(body["rows"]) == 1
+    r = body["rows"][0]
+    assert r["period_start"] == start.date().isoformat()
+    assert r["pcs_used"] == 2 and r["pc_hours_on"] == 1.5 and r["cpu_temperature_peak"] == 55.0
+    assert r["room_temp_min"] == 24.0 and r["room_temp_max"] == 29.0 and r["humidity_avg"] == 55.0
+    assert r["sensor_readings"] == 7 and r["sensor_failed"] == 1
+    assert (r["alerts_critical"], r["alerts_warning"], r["alerts_simulated"]) == (1, 1, 1)
+
+    csv_r = admin.get("/api/analytics/report.csv", query_string=rng)
+    assert csv_r.status_code == 200 and csv_r.mimetype == "text/csv"
+    assert "attachment" in csv_r.headers["Content-Disposition"]
+    lines = csv_r.get_data(as_text=True).lstrip("\ufeff").strip().splitlines()
+    assert lines[0].startswith("Period start,PCs used,PC hours on") and len(lines) == 2
+
+    assert admin.get("/api/analytics/report?period=month").status_code == 400
+
+
+def test_events_history(app, admin):
+    pcs = {c.computer_id: c.id for c in db.session.query(Computer)}
+    start = utcnow().replace(second=0, microsecond=0) - timedelta(hours=1)
+    _report_data(pcs, start)
+    events = admin.get("/api/analytics/events?computer_id=PC01").get_json()["events"]
+    assert [e["event_type"] for e in events] == ["lock", "logon"]  # newest first, state_change left out
+    assert admin.get("/api/analytics/events?computer_id=PC02").get_json()["events"] == []
