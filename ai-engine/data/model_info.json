@@ -1,0 +1,31 @@
+{
+  "trained_on": "telemetry.csv",
+  "rows": 1868,
+  "features": [
+    "cpu_pct",
+    "cpu_core_avg",
+    "ram_pct",
+    "disk_pct",
+    "net_sent",
+    "net_received",
+    "process_count"
+  ],
+  "from": "2026-12-18 07:04:00+05:30",
+  "to": "2026-12-22 12:41:00+05:30",
+  "test_rows": 374,
+  "test_mae": 0.218,
+  "baseline_mae": 2.039,
+  "status_counts": {
+    "Warning": 1777,
+    "Healthy": 91
+  },
+  "importance": {
+    "ram_pct": 0.389,
+    "process_count": 0.313,
+    "cpu_core_avg": 0.174,
+    "cpu_pct": 0.112,
+    "disk_pct": 0.008,
+    "net_sent": 0.003,
+    "net_received": 0.0
+  }
+}
